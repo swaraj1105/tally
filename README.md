@@ -4,7 +4,7 @@ Type a quick note, get an expense. `swiggy 486 dinner yesterday` becomes ₹486,
 
 ## Status
 
-Step 1 of 5: the note parser (`src/tally/parser.py`). No API or UI yet.
+Step 2 of 5 done: note parser (`parser.py`) and the multi-user API (`app.py`). No UI yet.
 
 ## Run the tests
 
@@ -24,3 +24,25 @@ parse_note("uber 312 yesterday", today=date(2026, 12, 27))
 ```
 
 Pass `learned={"kirana": "Food"}` to apply a user's own merchant rules; they win over the built-in dictionary.
+
+## Run the API
+
+```bash
+export TALLY_SECRET=$(python -c "import secrets; print(secrets.token_hex(32))")
+uvicorn --factory tally.app:create_app --reload
+```
+
+`TALLY_SECRET` signs login tokens and must be at least 32 characters; the app will not start without it. `DATABASE_URL` defaults to a local SQLite file (`sqlite:///./tally.db`) and accepts a Postgres URL later. Interactive docs are at `/docs`.
+
+| Route | What it does |
+| --- | --- |
+| `POST /auth/register`, `POST /auth/login` | Returns a token. Send it as `Authorization: Bearer <token>`. |
+| `GET /me` | The signed-in user. |
+| `POST /entries` | Body `{"note": "swiggy 486 dinner"}`, optional `day` and `today`. Parses and saves. |
+| `GET /entries` | Filters: `month=2026-12`, `day=`, `category=`. |
+| `PATCH /entries/{id}` | Body `{"category": "Food"}`. Re-labels every entry from that merchant and remembers the rule. |
+| `DELETE /entries/{id}` | Removes an entry. |
+| `GET /rules`, `DELETE /rules/{merchant}` | The merchants this user has taught Tally. |
+| `GET /months/2026-12` | Total, daily average, category totals and per-day totals. |
+
+Every route except sign up and sign in only sees the signed-in user's own data.
