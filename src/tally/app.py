@@ -5,7 +5,7 @@ import os
 from datetime import date, timedelta
 from typing import Annotated, Iterator, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .db import Base, Entry, Rule, User, make_engine
 from .dictionary import CATEGORIES
 from .parser import parse_note
+from .ratelimit import RateLimiter
 from .security import DUMMY_HASH, hash_password, make_token, read_token, verify_password
 
 Category = Literal["Food", "Transport", "Bills", "Other"]
@@ -110,7 +111,14 @@ class InsightsOut(BaseModel):
 
 
 # ---------- app ----------
-def create_app(database_url: str | None = None, secret: str | None = None) -> FastAPI:
+def create_app(
+    database_url: str | None = None,
+    secret: str | None = None,
+    *,
+    login_failures: int = 5,
+    login_window: float = 15 * 60,
+    signups_per_hour: int = 30,
+) -> FastAPI:
     database_url = database_url or os.environ.get("DATABASE_URL", "sqlite:///./tally.db")
     secret = secret or os.environ.get("TALLY_SECRET")
     if not secret or len(secret) < 32:
@@ -121,6 +129,17 @@ def create_app(database_url: str | None = None, secret: str | None = None) -> Fa
     SessionLocal = sessionmaker(engine, expire_on_commit=False)
     bearer = HTTPBearer(auto_error=False)
     app = FastAPI(title="Tally")
+    failed_logins = RateLimiter(login_failures, login_window)
+    signups = RateLimiter(signups_per_hour, 3600)
+
+    def too_many() -> HTTPException:
+        return HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Wait a few minutes and try again."
+        )
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
 
     def get_db() -> Iterator[Session]:
         with SessionLocal() as session:
@@ -151,7 +170,11 @@ def create_app(database_url: str | None = None, secret: str | None = None) -> Fa
 
     # ----- auth -----
     @app.post("/auth/register", response_model=TokenOut, status_code=201)
-    def register(body: Credentials, db: DB):
+    def register(body: Credentials, db: DB, request: Request):
+        host = request.client.host if request.client else "unknown"
+        if signups.blocked(host):
+            raise too_many()
+        signups.hit(host)
         email = body.email.lower()
         if db.scalar(select(User).where(User.email == email)):
             raise HTTPException(status.HTTP_409_CONFLICT, "That email already has an account.")
@@ -162,10 +185,15 @@ def create_app(database_url: str | None = None, secret: str | None = None) -> Fa
 
     @app.post("/auth/login", response_model=TokenOut)
     def login(body: Credentials, db: DB):
-        user = db.scalar(select(User).where(User.email == body.email.lower()))
+        email = body.email.lower()
+        if failed_logins.blocked(email):
+            raise too_many()
+        user = db.scalar(select(User).where(User.email == email))
         ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
         if not user or not ok:
+            failed_logins.hit(email)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is wrong.")
+        failed_logins.reset(email)
         return TokenOut(token=make_token(user.id, secret))
 
     @app.get("/me", response_model=MeOut)

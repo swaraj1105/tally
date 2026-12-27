@@ -49,6 +49,10 @@ class Rule(Base):
 
 
 def make_engine(url: str) -> Engine:
+    # Hosts hand out "postgres://" or "postgresql://"; SQLAlchemy needs to be told which driver.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg://" + url[len(prefix):]
     if url.startswith("sqlite"):
         kwargs: dict = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url or url == "sqlite://":

@@ -28,7 +28,8 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
     return () => { stale = true; };
   }, [month, today]);
 
-  const daily = data?.daily_totals ?? {};
+  const ready = data?.month === month;
+  const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
   const tier = tierFn(values);
   const [q1, q2, q3] = tierBounds(values);
@@ -46,9 +47,9 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
       <MonthHeader month={month} today={today} onChange={setMonth} initials={initials} onAccount={onAccount} />
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load this month. Check your connection and try again.</p>}
-      {!data && !failed && <div aria-busy="true" className="h-64" />}
+      {!ready && !failed && <div aria-busy="true" className="h-64" />}
 
-      {data && (
+      {ready && data && (
         <div className="space-y-4">
           <section>
             <div className="flex items-baseline gap-2">
