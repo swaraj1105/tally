@@ -60,8 +60,8 @@ def _clamp_day(year: int, month: int, day: int) -> date | None:
         return None
 
 
-def _extract_date(text: str, today: date) -> tuple[date, str]:
-    """Find a date phrase, return (date, text with the phrase removed)."""
+def _extract_date(text: str, today: date) -> tuple[date | None, str]:
+    """Find a date phrase, return (date or None, text with the phrase removed)."""
     if m := _RE_YESTERDAY.search(text):
         return today - timedelta(days=1), text[: m.start()] + " " + text[m.end():]
     if m := _RE_TODAY.search(text):
@@ -85,7 +85,7 @@ def _extract_date(text: str, today: date) -> tuple[date, str]:
     if m := _RE_WEEKDAY.search(text):
         back = (today.weekday() - WEEKDAYS[m.group(1).lower()]) % 7 or 7
         return today - timedelta(days=back), text[: m.start()] + " " + text[m.end():]
-    return today, text
+    return None, text
 
 
 def _rupees(value: Decimal) -> int:
@@ -115,16 +115,22 @@ def parse_note(
     raw: str,
     *,
     today: date | None = None,
+    default_day: date | None = None,
     learned: dict[str, str] | None = None,
 ) -> Parsed | None:
-    """Parse a note. Returns None when no positive amount is found."""
+    """Parse a note. Returns None when no positive amount is found.
+
+    `today` resolves words like "yesterday"; `default_day` is used when the note
+    names no date (for example the day selected in the app). It defaults to today.
+    """
     today = today or date.today()
     learned = {k.lower(): v for k, v in (learned or {}).items()}
     text = (raw or "").strip()
     if not text:
         return None
 
-    day, rest = _extract_date(text, today)
+    found, rest = _extract_date(text, today)
+    day = found or default_day or today
     amount, rest = _extract_amount(rest)
     if not amount or amount <= 0:
         return None
