@@ -1,0 +1,248 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, CATEGORIES, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
+import { addDays, dayHeading, inr, isoDay, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
+import AccountSheet from "./AccountSheet";
+
+const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+
+export default function AddScreen({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+  const [today] = useState(() => isoDay(new Date()));
+  const [selected, setSelected] = useState(today);
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<Parsed | null>(null);
+  const [hint, setHint] = useState("");
+  const [months, setMonths] = useState<Record<string, Month>>({});
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [popover, setPopover] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ text: string; undoId?: number } | null>(null);
+  const [account, setAccount] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // The strip shows the week that holds the selected day, so older days are reachable.
+  const week = useMemo(() => weekOf(selected), [selected]);
+  const thisWeek = week.includes(today);
+  const weekTitle = thisWeek ? "This week" : `${relativeShort(week[0])} to ${relativeShort(week[6])}`;
+
+  const refresh = useCallback(async () => {
+    const ms = [...new Set(week.map(monthOf))];
+    const [monthData, entryData] = await Promise.all([
+      Promise.all(ms.map((m) => api.month(m, today))),
+      Promise.all(ms.map((m) => api.entries(`month=${m}`))),
+    ]);
+    setMonths(Object.fromEntries(monthData.map((m) => [m.month, m])));
+    setEntries(entryData.flat().sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id));
+    setLoaded(true);
+  }, [week, today]);
+
+  useEffect(() => { refresh().catch(() => setLoaded(true)); }, [refresh]);
+
+  // Live "Reads as…" line, from the server's parser so the app and API always agree.
+  useEffect(() => {
+    if (!text.trim()) { setPreview(null); return; }
+    let stale = false;
+    const t = setTimeout(() => {
+      api.parse(text, selected, today).then((p) => { if (!stale) setPreview(p); }).catch(() => {});
+    }, 180);
+    return () => { stale = true; clearTimeout(t); };
+  }, [text, selected, today]);
+
+  function showToast(t: { text: string; undoId?: number }) {
+    setToast(t);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 6000);
+  }
+
+  async function log(note: string) {
+    setHint("");
+    try {
+      const e = await api.add(note, selected, today);
+      setText("");
+      setPreview(null);
+      setSelected(e.day > today ? selected : e.day);
+      await refresh();
+      showToast({ text: `Logged ${inr(e.amount)} · ${e.category}`, undoId: e.id });
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not save. Try again.");
+    }
+  }
+
+  async function undo() {
+    if (!toast?.undoId) return;
+    await api.remove(toast.undoId);
+    setToast(null);
+    await refresh();
+  }
+
+  async function remove(id: number) {
+    await api.remove(id);
+    setPopover(null);
+    await refresh();
+  }
+
+  async function teach(e: Entry, category: Category) {
+    setPopover(null);
+    await api.setCategory(e.id, category);
+    await refresh();
+    showToast({ text: `${e.merchant} is now ${category}` });
+  }
+
+  // Everything below is derived from what the API returned.
+  const dailyTotals: Record<string, number> = Object.assign({}, ...Object.values(months).map((m) => m.daily_totals));
+  const tier = tierFn(Object.values(dailyTotals));
+  const selTotal = dailyTotals[selected] ?? 0;
+  const selTier = tier(selTotal);
+  const dailyAvg = months[monthOf(today)]?.daily_avg ?? 0;
+  const dayEntries = entries.filter((e) => e.day === selected);
+  const chips = useMemo(() => {
+    // Rebuilt from the parsed entry, so a chip never carries an old date with it.
+    const seen: string[] = [];
+    for (const e of entries) {
+      if (e.day > today) continue;
+      const chip = [e.merchant.toLowerCase(), e.amount, e.note].filter(Boolean).join(" ");
+      if (!seen.includes(chip)) seen.push(chip);
+    }
+    return seen.slice(0, 4);
+  }, [entries, today]);
+  const initials = email.slice(0, 2).toUpperCase();
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <header className="mb-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setSelected(addDays(week[0], -1))} aria-label="Previous week"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted">‹</button>
+          <h1 className="text-[21px] font-bold tracking-tight">{weekTitle}</h1>
+          <button type="button" disabled={thisWeek} onClick={() => setSelected(addDays(week[6], 1))} aria-label="Next week"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted disabled:opacity-30">›</button>
+        </div>
+        <button type="button" onClick={() => setAccount(true)} aria-label="Account"
+          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">
+          {initials}
+        </button>
+      </header>
+
+      <div className="mb-5 grid grid-cols-7 gap-1.5">
+        {week.map((d, i) => {
+          const t = d > today ? 0 : tier(dailyTotals[d] ?? 0);
+          const future = d > today;
+          const isSel = d === selected;
+          return (
+            <button key={d} type="button" disabled={future} onClick={() => setSelected(d)}
+              aria-pressed={isSel} aria-label={`${dayHeading(d, today)}, ${inr(dailyTotals[d] ?? 0)}`}
+              className="flex flex-col items-center gap-1 disabled:cursor-default">
+              <span className={`text-[10px] font-semibold ${isSel ? "text-ink" : "text-muted"}`}>{WEEK_LETTERS[i]}</span>
+              <span className="tnum flex h-10 w-full items-center justify-center text-[13px] font-bold transition-transform active:scale-95"
+                style={{
+                  background: future ? "transparent" : `var(--h${t})`,
+                  color: `var(--hf${t})`,
+                  border: future ? "1px dashed var(--border)" : "none",
+                  opacity: future ? 0.55 : 1,
+                  borderRadius: "var(--radius-cell)",
+                  boxShadow: isSel ? "0 0 0 2px var(--bg), 0 0 0 4px var(--ink)" : "none",
+                }}>
+                {Number(d.slice(8))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="mb-4" aria-live="polite">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <div className="tnum text-[40px] font-bold leading-none tracking-tight">{inr(selTotal)}</div>
+          {dailyAvg > 0 && (
+            <span className="tnum rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">vs {inr(dailyAvg)} avg</span>
+          )}
+        </div>
+        <div className="mt-1.5 text-[13.5px] text-muted">
+          <span className="font-semibold text-ink">{relativeLabel(selected, today)}</span>, {TIER_WORDS[selTier]}
+        </div>
+      </section>
+
+      <form onSubmit={(e) => { e.preventDefault(); log(text); }}
+        className="flex min-h-[52px] items-center gap-2 border-[1.5px] bg-card p-2 pl-4 focus-within:!border-accent"
+        style={{ borderColor: "color-mix(in srgb, var(--ink) 27%, transparent)", borderRadius: "var(--radius-card)" }}>
+        <input id="note" type="text" value={text} onChange={(e) => { setText(e.target.value); setHint(""); }}
+          placeholder="chai 20" autoComplete="off" autoCapitalize="none" enterKeyHint="done" aria-label="What did you spend?"
+          className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-muted" />
+        <button type="submit" aria-label="Log entry"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-accent-ink transition-transform active:scale-95">↵</button>
+      </form>
+
+      <div className="mt-1.5 flex min-h-[22px] items-center gap-1.5 px-1 text-[12px] text-muted" aria-live="polite">
+        {hint ? <span className="font-medium text-accent">{hint}</span> : preview ? (
+          <>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: preview.confidence === "learned" ? "var(--accent)" : "var(--muted)" }} />
+            <span>
+              Reads as <strong className="tnum text-ink">{inr(preview.amount)}</strong> ·{" "}
+              <strong className="text-accent">{preview.category}</strong> · {relativeLabel(preview.day, today)}
+              {preview.confidence === "learned" ? " (learned)" : ""}
+            </span>
+          </>
+        ) : <span>Try: swiggy 486 dinner · uber 312 yesterday</span>}
+      </div>
+
+      {chips.length > 0 && (
+        <div className="mb-4 mt-2 flex items-center gap-1.5 overflow-x-auto pb-1">
+          {chips.map((c) => (
+            <button key={c} type="button" onClick={() => log(c)}
+              className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-transform active:scale-95">{c}</button>
+          ))}
+        </div>
+      )}
+
+      <section className={chips.length ? "" : "mt-4"}>
+        <div className="mb-2 flex items-center justify-between px-0.5 text-[12px] font-semibold text-muted">
+          <h2>{dayHeading(selected, today)}</h2>
+          <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>
+        </div>
+        <ul className="space-y-2">
+          {loaded && dayEntries.length === 0 && (
+            <li className="border border-dashed border-line p-6 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>
+              Nothing logged for {relativeLabel(selected, today)}.<br />Type a note above to add the first one.
+            </li>
+          )}
+          {dayEntries.map((e) => (
+            <li key={e.id} className="anim-in relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3"
+              style={{ borderRadius: "var(--radius-card)" }}>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-[14px] font-semibold">{e.merchant}</span>
+                <button type="button" onClick={() => setPopover(popover === e.id ? null : e.id)}
+                  aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
+                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">{e.category}</button>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="tnum text-[14px] font-bold">{inr(e.amount)}</span>
+                <button type="button" onClick={() => remove(e.id)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
+                  className="flex h-8 w-8 items-center justify-center text-[16px] leading-none text-muted">×</button>
+              </div>
+              {popover === e.id && (
+                <div className="anim-in absolute right-0 top-full z-20 mt-1 grid w-[196px] grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1.5 shadow-xl">
+                  <div className="col-span-2 px-1.5 pb-0.5 pt-0.5 text-[11px] font-semibold text-muted">Always file {e.merchant} under</div>
+                  {CATEGORIES.map((c) => (
+                    <button key={c} type="button" onClick={() => teach(e, c)}
+                      className={`rounded-xl px-2 py-2 text-left text-[12px] font-semibold ${c === e.category ? "bg-accent text-accent-ink" : "bg-muted-bg"}`}>{c}</button>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {toast && (
+        <div role="status" className="anim-in fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[430px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex w-full items-center justify-between rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-bg">
+            <span>{toast.text}</span>
+            {toast.undoId && <button type="button" onClick={undo} className="font-bold underline">Undo</button>}
+          </div>
+        </div>
+      )}
+
+      {account && <AccountSheet email={email} onClose={() => setAccount(false)} onSignOut={onSignOut} />}
+    </main>
+  );
+}

@@ -40,6 +40,15 @@ class NoteIn(BaseModel):
     today: date | None = None  # the client's today, so "yesterday" is right in every timezone
 
 
+class ParseOut(BaseModel):
+    amount: int
+    day: date
+    merchant: str
+    category: str
+    note: str
+    confidence: str
+
+
 class EntryOut(BaseModel):
     id: int
     day: date
@@ -150,6 +159,14 @@ def create_app(database_url: str | None = None, secret: str | None = None) -> Fa
         db.add(entry)
         db.commit()
         return entry
+
+    @app.post("/parse", response_model=ParseOut | None)
+    def preview(body: NoteIn, db: DB, user: Me):
+        """Show how a note would be read, without saving it. Null when there is no amount yet."""
+        parsed = parse_note(
+            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+        )
+        return None if parsed is None else ParseOut(**{k: getattr(parsed, k) for k in ParseOut.model_fields})
 
     @app.get("/entries", response_model=list[EntryOut])
     def list_entries(
