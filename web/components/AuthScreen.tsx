@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, setToken } from "@/lib/api";
+import { api } from "@/lib/api";
 
 const RAMP = [0, 1, 2, 3, 2, 4, 1];
 
@@ -17,8 +17,7 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const { token } = await (mode === "in" ? api.login : api.register)(email.trim(), password);
-      setToken(token);
+      await (mode === "in" ? api.login : api.register)(email.trim(), password);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");

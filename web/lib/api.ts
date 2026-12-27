@@ -1,5 +1,3 @@
-const TOKEN_KEY = "tally_token";
-
 export type Category = "Food" | "Transport" | "Bills" | "Other";
 export const CATEGORIES: Category[] = ["Food", "Transport", "Bills", "Other"];
 
@@ -27,20 +25,13 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-export const setToken = (t: string | null) => {
-  try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {}
-};
-
 let onUnauthorized: () => void = () => {};
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 
 async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  const token = getToken();
-  if (auth && token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(`/api${path}`, { ...init, headers });
-  if (res.status === 401 && auth) { setToken(null); onUnauthorized(); }
+  // The session lives in an HttpOnly cookie the browser sends by itself.
+  const res = await fetch(`/api${path}`, { ...init, headers: { "content-type": "application/json" } });
+  if (res.status === 401 && auth) onUnauthorized();
   if (!res.ok) {
     let msg = "Something went wrong. Try again.";
     try {
@@ -56,8 +47,9 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  register: (email: string, password: string) => call<{ token: string }>("/auth/register", post({ email, password }), false),
-  login: (email: string, password: string) => call<{ token: string }>("/auth/login", post({ email, password }), false),
+  register: (email: string, password: string) => call<unknown>("/auth/register", post({ email, password }), false),
+  login: (email: string, password: string) => call<unknown>("/auth/login", post({ email, password }), false),
+  logout: () => call<void>("/auth/logout", { method: "POST" }, false),
   me: () => call<{ id: number; email: string }>("/me"),
   parse: (note: string, day: string, today: string) => call<Parsed | null>("/parse", post({ note, day, today })),
   add: (note: string, day: string, today: string) => call<Entry>("/entries", post({ note, day, today })),

@@ -17,6 +17,9 @@ from .parser import parse_note
 from .ratelimit import RateLimiter
 from .security import DUMMY_HASH, hash_password, make_token, read_token, verify_password
 
+COOKIE = "tally_session"
+SESSION_DAYS = 7
+
 Category = Literal["Food", "Transport", "Bills", "Other"]
 
 
@@ -132,6 +135,16 @@ def create_app(
     failed_logins = RateLimiter(login_failures, login_window)
     signups = RateLimiter(signups_per_hour, 3600)
 
+    def start_session(response: Response, request: Request, user_id: int) -> TokenOut:
+        token = make_token(user_id, secret, days=SESSION_DAYS)
+        secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+        # HttpOnly keeps the token out of page scripts; Lax keeps other sites from sending it.
+        response.set_cookie(
+            COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax",
+            secure=secure, path="/",
+        )
+        return TokenOut(token=token)
+
     def too_many() -> HTTPException:
         return HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Wait a few minutes and try again."
@@ -148,9 +161,12 @@ def create_app(
     DB = Annotated[Session, Depends(get_db)]
 
     def current_user(
-        db: DB, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+        request: Request, db: DB,
+        creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> User:
-        user_id = read_token(creds.credentials, secret) if creds else None
+        # Browsers send the session cookie; scripts and tests may send a Bearer token instead.
+        token = creds.credentials if creds else request.cookies.get(COOKIE)
+        user_id = read_token(token, secret) if token else None
         user = db.get(User, user_id) if user_id else None
         if user is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to continue.")
@@ -170,7 +186,7 @@ def create_app(
 
     # ----- auth -----
     @app.post("/auth/register", response_model=TokenOut, status_code=201)
-    def register(body: Credentials, db: DB, request: Request):
+    def register(body: Credentials, db: DB, request: Request, response: Response):
         host = request.client.host if request.client else "unknown"
         if signups.blocked(host):
             raise too_many()
@@ -181,10 +197,10 @@ def create_app(
         user = User(email=email, password_hash=hash_password(body.password))
         db.add(user)
         db.commit()
-        return TokenOut(token=make_token(user.id, secret))
+        return start_session(response, request, user.id)
 
     @app.post("/auth/login", response_model=TokenOut)
-    def login(body: Credentials, db: DB):
+    def login(body: Credentials, db: DB, request: Request, response: Response):
         email = body.email.lower()
         if failed_logins.blocked(email):
             raise too_many()
@@ -194,7 +210,12 @@ def create_app(
             failed_logins.hit(email)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is wrong.")
         failed_logins.reset(email)
-        return TokenOut(token=make_token(user.id, secret))
+        return start_session(response, request, user.id)
+
+    @app.post("/auth/logout", status_code=204)
+    def logout(response: Response):
+        response.delete_cookie(COOKIE, path="/")
+        response.status_code = 204
 
     @app.get("/me", response_model=MeOut)
     def me(user: Me):
