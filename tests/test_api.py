@@ -218,3 +218,24 @@ def test_users_are_isolated(client, make_user):
     # and alice's data is intact
     assert len(client.get("/entries", headers=alice).json()) == 1
     assert client.get("/rules", headers=alice).json()[0]["category"] == "Food"
+
+
+# ---------- preview ----------
+def test_parse_previews_without_saving(client, auth):
+    r = client.post("/parse", json={"note": "uber 312 yesterday", "today": TODAY}, headers=auth)
+    assert r.status_code == 200
+    assert r.json() == {"amount": 312, "day": "2026-12-26", "merchant": "Uber",
+                        "category": "Transport", "note": "", "confidence": "dict"}
+    assert client.get("/entries", headers=auth).json() == []
+
+
+def test_parse_uses_the_users_rules_and_returns_null_without_amount(client, auth):
+    e = add(client, auth, "kirana 220").json()
+    client.patch(f"/entries/{e['id']}", json={"category": "Food"}, headers=auth)
+    r = client.post("/parse", json={"note": "kirana 10", "today": TODAY}, headers=auth)
+    assert (r.json()["category"], r.json()["confidence"]) == ("Food", "learned")
+    assert client.post("/parse", json={"note": "kirana"}, headers=auth).json() is None
+
+
+def test_parse_needs_sign_in(client):
+    assert client.post("/parse", json={"note": "tea 40"}).status_code == 401

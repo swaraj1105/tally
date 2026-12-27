@@ -1,0 +1,53 @@
+export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+/** YYYY-MM-DD in the device's own timezone (not UTC). */
+export const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export const fromIso = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export const addDays = (iso: string, n: number) => {
+  const d = fromIso(iso);
+  d.setDate(d.getDate() + n);
+  return isoDay(d);
+};
+
+/** The Monday-to-Sunday week that contains `iso`. */
+export const weekOf = (iso: string) => {
+  const d = fromIso(iso);
+  const back = (d.getDay() + 6) % 7;
+  const monday = addDays(iso, -back);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+};
+
+export const monthOf = (iso: string) => iso.slice(0, 7);
+
+export function relativeLabel(iso: string, today: string) {
+  if (iso === today) return "today";
+  if (iso === addDays(today, -1)) return "yesterday";
+  return fromIso(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+export function dayHeading(iso: string, today: string) {
+  const d = fromIso(iso);
+  const short = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  if (iso === today) return `Today · ${short}`;
+  if (iso === addDays(today, -1)) return `Yesterday · ${short}`;
+  return short;
+}
+
+/** Heat tier 0..4. 0 is a day with nothing spent; 1..4 are quartiles of the user's spending days. */
+export function tierFn(dailyTotals: number[]) {
+  const vals = dailyTotals.filter((v) => v > 0).sort((a, b) => a - b);
+  const q = (p: number) => (vals.length ? vals[Math.min(vals.length - 1, Math.floor(vals.length * p))] : 0);
+  const [q1, q2, q3] = [q(0.25), q(0.5), q(0.75)];
+  return (v: number) => (v <= 0 ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4);
+}
+
+export const TIER_WORDS = ["no spend yet", "a quiet day", "a light day", "a middling day", "a heavy day"];
+
+export const relativeShort = (iso: string) =>
+  fromIso(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
