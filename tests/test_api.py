@@ -239,3 +239,65 @@ def test_parse_uses_the_users_rules_and_returns_null_without_amount(client, auth
 
 def test_parse_needs_sign_in(client):
     assert client.post("/parse", json={"note": "tea 40"}).status_code == 401
+
+
+# ---------- insights ----------
+def seed(client, auth):
+    for note in ["swiggy 486 dinner", "swiggy 520 yesterday", "uber 312", "rent 2640 1st",
+                 "bigbasket 1120 yesterday", "swiggy 410 24th", "tea 40 3 nov", "swiggy 100 4 nov"]:
+        assert add(client, auth, note).status_code == 201
+
+
+def test_insights(client, auth):
+    seed(client, auth)
+    r = client.get("/months/2026-12/insights?today=2026-12-27", headers=auth).json()
+    assert r["total"] == 486 + 520 + 312 + 2640 + 1120 + 410
+    # Bills (rent 2640) and Food (2536) are close; Bills is bigger
+    assert r["top_category"]["name"] == "Bills"
+    assert r["top_category"]["amount"] == 2640
+    assert r["top_category"]["percent"] == round(2640 * 100 / r["total"])
+    assert r["top_category"]["change_percent"] is None  # no Bills in November
+    assert r["top_merchant"] == {"name": "Rent", "count": 1, "amount": 2640}  # by amount spent
+    assert r["heaviest_day"] == {"day": "2026-12-01", "amount": 2640}
+    # spending on 1, 24, 26, 27 -> 4 of 27 days
+    assert (r["days_counted"], r["no_spend_days"]) == (27, 23)
+
+
+def test_insights_change_against_previous_month(client, auth):
+    seed(client, auth)  # November Food is 40 + 100 = 140
+    add(client, auth, "kirana 50 5 nov")
+    kirana = add(client, auth, "kirana 200").json()
+    # teaching kirana as Food also moves the November kirana entry: November Food = 190
+    client.patch(f"/entries/{kirana['id']}", json={"category": "Food"}, headers=auth)
+    r = client.get("/months/2026-12/insights?today=2026-12-27", headers=auth).json()
+    # December Food is 486 + 520 + 1120 + 410 + 200 = 2736, now above Bills (2640)
+    assert r["top_category"]["name"] == "Food"
+    assert r["top_category"]["amount"] == 2736
+    assert r["top_category"]["previous_amount"] == 190
+    assert r["top_category"]["change_percent"] == round((2736 - 190) * 100 / 190)
+
+
+def test_insights_for_an_empty_month(client, auth):
+    r = client.get("/months/2026-12/insights?today=2026-12-27", headers=auth).json()
+    assert r["top_category"] is None and r["top_merchant"] is None and r["heaviest_day"] is None
+    assert (r["days_counted"], r["no_spend_days"], r["total"]) == (27, 27, 0)
+
+
+def test_insights_for_a_future_month_has_no_days(client, auth):
+    r = client.get("/months/2027-02/insights?today=2026-12-27", headers=auth).json()
+    assert (r["days_counted"], r["no_spend_days"]) == (0, 0)
+    m = client.get("/months/2027-02?today=2026-12-27", headers=auth).json()
+    assert (m["days_counted"], m["daily_avg"]) == (0, 0)
+
+
+def test_insights_are_per_user_and_need_sign_in(client, make_user):
+    alice, bob = make_user("alice@tally.dev"), make_user("bob@tally.dev")
+    add(client, alice, "swiggy 486")
+    assert client.get("/months/2026-12/insights", headers=bob).json()["top_category"] is None
+    assert client.get("/months/2026-12/insights").status_code == 401
+
+
+def test_month_summary_reports_days_counted(client, auth):
+    m = client.get("/months/2026-12?today=2026-12-27", headers=auth).json()
+    assert m["days_counted"] == 27
+    assert client.get("/months/2026-11?today=2026-12-27", headers=auth).json()["days_counted"] == 30

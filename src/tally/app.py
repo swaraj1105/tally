@@ -2,7 +2,7 @@
 
 import calendar
 import os
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Iterator, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, status
@@ -74,9 +74,39 @@ class MonthOut(BaseModel):
     month: str
     total: int
     daily_avg: int
+    days_counted: int
     entry_count: int
     category_totals: dict[str, int]
     daily_totals: dict[date, int]
+
+
+class TopCategory(BaseModel):
+    name: str
+    amount: int
+    percent: int
+    previous_amount: int
+    change_percent: int | None  # vs the month before; null when that month had none
+
+
+class TopMerchant(BaseModel):
+    name: str
+    count: int
+    amount: int
+
+
+class HeaviestDay(BaseModel):
+    day: date
+    amount: int
+
+
+class InsightsOut(BaseModel):
+    month: str
+    total: int
+    top_category: TopCategory | None
+    top_merchant: TopMerchant | None
+    heaviest_day: HeaviestDay | None
+    no_spend_days: int
+    days_counted: int
 
 
 # ---------- app ----------
@@ -245,14 +275,78 @@ def create_app(database_url: str | None = None, secret: str | None = None) -> Fa
             cats[e.category] = cats.get(e.category, 0) + e.amount
             daily[e.day] = daily.get(e.day, 0) + e.amount
         total = sum(cats.values())
-        # In the running month, average over the days so far; otherwise the whole month.
-        days = today.day if today and start <= today <= end else end.day
+        days = _days_counted(start, end, today)
         return MonthOut(
-            month=month, total=total, daily_avg=(total + days // 2) // days, entry_count=len(rows),
+            month=month, total=total, daily_avg=(total + days // 2) // days if days else 0,
+            days_counted=days, entry_count=len(rows),
             category_totals=cats, daily_totals=dict(sorted(daily.items())),
         )
 
+    # ----- insights -----
+    @app.get("/months/{month}/insights", response_model=InsightsOut)
+    def month_insights(
+        month: Annotated[str, Path(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")],
+        db: DB,
+        user: Me,
+        today: date | None = None,
+    ):
+        start, end = _month_bounds(month)
+        rows = db.scalars(
+            select(Entry).where(Entry.user_id == user.id, Entry.day >= start, Entry.day <= end)
+        ).all()
+        days = _days_counted(start, end, today)
+        total = sum(e.amount for e in rows)
+        if not rows:
+            return InsightsOut(month=month, total=0, top_category=None, top_merchant=None,
+                               heaviest_day=None, no_spend_days=days, days_counted=days)
+
+        cats: dict[str, int] = {}
+        daily: dict[date, int] = {}
+        merchants: dict[str, list[int]] = {}
+        for e in rows:
+            cats[e.category] = cats.get(e.category, 0) + e.amount
+            daily[e.day] = daily.get(e.day, 0) + e.amount
+            m = merchants.setdefault(e.merchant.lower(), [e.merchant, 0, 0])
+            m[1] += 1
+            m[2] += e.amount
+
+        top_name = max(CATEGORIES, key=lambda c: cats.get(c, 0))
+        prev_end = start - timedelta(days=1)
+        prev_start = prev_end.replace(day=1)
+        previous = db.scalar(
+            select(func.coalesce(func.sum(Entry.amount), 0)).where(
+                Entry.user_id == user.id, Entry.category == top_name,
+                Entry.day >= prev_start, Entry.day <= prev_end,
+            )
+        ) or 0
+        top_amount = cats[top_name]
+        change = round((top_amount - previous) * 100 / previous) if previous else None
+        name, count, amount = max(merchants.values(), key=lambda m: (m[2], m[1]))
+        day, day_amount = max(daily.items(), key=lambda kv: (kv[1], kv[0]))
+        spent_days = sum(1 for d in daily if _counted(d, today))
+        return InsightsOut(
+            month=month, total=total,
+            top_category=TopCategory(
+                name=top_name, amount=top_amount, percent=round(top_amount * 100 / total),
+                previous_amount=previous, change_percent=change,
+            ),
+            top_merchant=TopMerchant(name=name, count=count, amount=amount),
+            heaviest_day=HeaviestDay(day=day, amount=day_amount),
+            no_spend_days=max(days - spent_days, 0), days_counted=days,
+        )
+
     return app
+
+
+def _days_counted(start: date, end: date, today: date | None) -> int:
+    """Days of the month that count: so far in the running month, all of a past month, none of a future one."""
+    if today is None or today > end:
+        return end.day
+    return 0 if today < start else today.day
+
+
+def _counted(day: date, today: date | None) -> bool:
+    return today is None or day <= today
 
 
 def _month_bounds(month: str) -> tuple[date, date]:

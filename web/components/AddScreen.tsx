@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, CATEGORIES, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
-import { addDays, dayHeading, inr, isoDay, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
-import AccountSheet from "./AccountSheet";
+import { addDays, dayHeading, inr, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
-export default function AddScreen({ email, onSignOut }: { email: string; onSignOut: () => void }) {
-  const [today] = useState(() => isoDay(new Date()));
-  const [selected, setSelected] = useState(today);
+export default function AddScreen({ today, selected, setSelected, initials, onAccount }: {
+  today: string; selected: string; setSelected: (d: string) => void; initials: string; onAccount: () => void;
+}) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Parsed | null>(null);
   const [hint, setHint] = useState("");
@@ -17,7 +16,6 @@ export default function AddScreen({ email, onSignOut }: { email: string; onSignO
   const [entries, setEntries] = useState<Entry[]>([]);
   const [popover, setPopover] = useState<number | null>(null);
   const [toast, setToast] = useState<{ text: string; undoId?: number } | null>(null);
-  const [account, setAccount] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -106,10 +104,9 @@ export default function AddScreen({ email, onSignOut }: { email: string; onSignO
     }
     return seen.slice(0, 4);
   }, [entries, today]);
-  const initials = email.slice(0, 2).toUpperCase();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="mb-3.5 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setSelected(addDays(week[0], -1))} aria-label="Previous week"
@@ -118,7 +115,7 @@ export default function AddScreen({ email, onSignOut }: { email: string; onSignO
           <button type="button" disabled={thisWeek} onClick={() => setSelected(addDays(week[6], 1))} aria-label="Next week"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted disabled:opacity-30">›</button>
         </div>
-        <button type="button" onClick={() => setAccount(true)} aria-label="Account"
+        <button type="button" onClick={onAccount} aria-label="Account"
           className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">
           {initials}
         </button>
@@ -234,7 +231,7 @@ export default function AddScreen({ email, onSignOut }: { email: string; onSignO
       </section>
 
       {toast && (
-        <div role="status" className="anim-in fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[430px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div role="status" className="anim-in fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[430px] px-4">
           <div className="flex w-full items-center justify-between rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-bg">
             <span>{toast.text}</span>
             {toast.undoId && <button type="button" onClick={undo} className="font-bold underline">Undo</button>}
@@ -242,7 +239,6 @@ export default function AddScreen({ email, onSignOut }: { email: string; onSignO
         </div>
       )}
 
-      {account && <AccountSheet email={email} onClose={() => setAccount(false)} onSignOut={onSignOut} />}
-    </main>
+          </main>
   );
 }

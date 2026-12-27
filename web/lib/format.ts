@@ -39,11 +39,16 @@ export function dayHeading(iso: string, today: string) {
   return short;
 }
 
-/** Heat tier 0..4. 0 is a day with nothing spent; 1..4 are quartiles of the user's spending days. */
-export function tierFn(dailyTotals: number[]) {
+/** Quartile edges of the user's spending days: a day above the last edge is "heavy". */
+export function tierBounds(dailyTotals: number[]): [number, number, number] {
   const vals = dailyTotals.filter((v) => v > 0).sort((a, b) => a - b);
   const q = (p: number) => (vals.length ? vals[Math.min(vals.length - 1, Math.floor(vals.length * p))] : 0);
-  const [q1, q2, q3] = [q(0.25), q(0.5), q(0.75)];
+  return [q(0.25), q(0.5), q(0.75)];
+}
+
+/** Heat tier 0..4. 0 is a day with nothing spent; 1..4 are quartiles of the user's spending days. */
+export function tierFn(dailyTotals: number[]) {
+  const [q1, q2, q3] = tierBounds(dailyTotals);
   return (v: number) => (v <= 0 ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4);
 }
 
@@ -51,3 +56,20 @@ export const TIER_WORDS = ["no spend yet", "a quiet day", "a light day", "a midd
 
 export const relativeShort = (iso: string) =>
   fromIso(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+export const monthLabel = (month: string) =>
+  fromIso(`${month}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
+export const shiftMonth = (month: string, by: number) => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+};
+
+/** How many blank cells come before the 1st in a Monday-first calendar. */
+export const mondayOffset = (month: string) => (fromIso(`${month}-01`).getDay() + 6) % 7;
