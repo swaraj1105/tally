@@ -7,14 +7,13 @@ import AuthScreen from "@/components/AuthScreen";
 import BottomNav, { type Screen } from "@/components/BottomNav";
 import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
-import { api, getToken, setToken, setUnauthorizedHandler } from "@/lib/api";
+import { api, setUnauthorizedHandler } from "@/lib/api";
 import { isoDay } from "@/lib/format";
 
 export default function Home() {
   const [user, setUser] = useState<{ email: string } | null | undefined>(undefined);
 
   const load = useCallback(async () => {
-    if (!getToken()) { setUser(null); return; }
     try { setUser(await api.me()); } catch { setUser(null); }
   }, []);
 
@@ -25,7 +24,7 @@ export default function Home() {
 
   if (user === undefined) return <main className="min-h-dvh" aria-busy="true" />;
   if (user === null) return <AuthScreen onDone={load} />;
-  return <Shell email={user.email} onSignOut={() => { setToken(null); setUser(null); }} />;
+  return <Shell email={user.email} onSignOut={async () => { await api.logout().catch(() => {}); setUser(null); }} />;
 }
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {

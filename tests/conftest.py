@@ -24,6 +24,7 @@ def make_user(client):
     def _make(email="swaraj@tally.dev", password="password123"):
         r = client.post("/auth/register", json={"email": email, "password": password})
         assert r.status_code == 201, r.text
+        client.cookies.clear()  # tests choose who they are with an explicit header
         return {"Authorization": f"Bearer {r.json()['token']}"}
     return _make
 

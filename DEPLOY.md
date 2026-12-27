@@ -28,5 +28,5 @@ Open the Vercel URL in Chrome (Android) or Safari (iPhone), then "Add to Home sc
 
 ## Before inviting other people
 - Sign-in attempts are limited in memory on one API instance. That is enough for one Render instance.
-- The login token lives in browser storage. Move it to a secure cookie before real users arrive.
+- Login uses an HttpOnly, SameSite=Lax cookie (Secure on https). It is set on your Vercel domain because the web app forwards `/api` to the API, so keep using that setup rather than calling the API from the browser directly.
 - There is no password reset and no email check yet.
