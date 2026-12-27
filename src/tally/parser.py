@@ -1,0 +1,154 @@
+"""Turn a quick note like "swiggy 486 dinner yesterday" into an expense."""
+
+from __future__ import annotations
+
+import calendar
+import re
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from decimal import ROUND_HALF_UP, Decimal
+
+from .dictionary import BRANDS, BUILTIN
+
+STOPWORDS = frozenset(
+    "a an the on at for of in to from with by and my spent paid pay bought buy got "
+    "rs inr rupees rupee rs. only today yesterday".split()
+)
+WEEKDAYS = {
+    name.lower(): i
+    for i, name in enumerate(calendar.day_name)
+} | {name.lower(): i for i, name in enumerate(calendar.day_abbr)}
+MONTHS = {
+    name.lower(): i
+    for i, name in enumerate(calendar.month_name)
+    if name
+} | {name.lower(): i for i, name in enumerate(calendar.month_abbr) if name}
+MONTHS["sept"] = 9
+
+_MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
+_WEEKDAY_RE = "|".join(sorted(WEEKDAYS, key=len, reverse=True))
+
+_RE_YESTERDAY = re.compile(r"\byesterday\b", re.I)
+_RE_TODAY = re.compile(r"\btoday\b", re.I)
+_RE_WEEKDAY = re.compile(rf"\b(?:last\s+|on\s+)?({_WEEKDAY_RE})\b", re.I)
+_RE_DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s*(?:of\s+)?({_MONTH_RE})\b", re.I)
+_RE_MONTH_DAY = re.compile(rf"\b({_MONTH_RE})\s*(\d{{1,2}})(?:st|nd|rd|th)?\b", re.I)
+_RE_ORDINAL = re.compile(r"\b(?:on\s+the\s+)?(\d{1,2})(?:st|nd|rd|th)\b", re.I)
+_RE_SLASH = re.compile(r"\b(\d{1,2})/(\d{1,2})\b")
+
+_NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?"
+_RE_K = re.compile(rf"(?:₹|rs\.?|inr)?\s*({_NUM})\s*k\b", re.I)
+_RE_AMOUNT = re.compile(rf"(?:₹|rs\.?|inr)?\s*({_NUM})(?:\s*(?:/-|rs\b|rupees?\b))?", re.I)
+
+
+@dataclass(frozen=True)
+class Parsed:
+    raw: str
+    amount: int
+    day: date
+    merchant: str
+    category: str
+    note: str
+    confidence: str  # "learned" | "dict" | "fallback"
+
+
+def _clamp_day(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _extract_date(text: str, today: date) -> tuple[date, str]:
+    """Find a date phrase, return (date, text with the phrase removed)."""
+    if m := _RE_YESTERDAY.search(text):
+        return today - timedelta(days=1), text[: m.start()] + " " + text[m.end():]
+    if m := _RE_TODAY.search(text):
+        return today, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_DAY_MONTH.search(text):
+        d = _clamp_day(today.year, MONTHS[m.group(2).lower()], int(m.group(1)))
+        if d:
+            return d, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_MONTH_DAY.search(text):
+        d = _clamp_day(today.year, MONTHS[m.group(1).lower()], int(m.group(2)))
+        if d:
+            return d, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_ORDINAL.search(text):
+        d = _clamp_day(today.year, today.month, int(m.group(1)))
+        if d:
+            return d, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_SLASH.search(text):
+        d = _clamp_day(today.year, int(m.group(2)), int(m.group(1)))
+        if d:
+            return d, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_WEEKDAY.search(text):
+        back = (today.weekday() - WEEKDAYS[m.group(1).lower()]) % 7 or 7
+        return today - timedelta(days=back), text[: m.start()] + " " + text[m.end():]
+    return today, text
+
+
+def _rupees(value: Decimal) -> int:
+    return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _extract_amount(text: str) -> tuple[int | None, str]:
+    if m := _RE_K.search(text):
+        value = _rupees(Decimal(m.group(1).replace(",", "")) * 1000)
+        return value, text[: m.start()] + " " + text[m.end():]
+    if m := _RE_AMOUNT.search(text):
+        value = _rupees(Decimal(m.group(1).replace(",", "")))
+        return value, text[: m.start()] + " " + text[m.end():]
+    return None, text
+
+
+def _lookup(word: str, learned: dict[str, str]) -> tuple[str, str] | None:
+    key = word.lower()
+    if key in learned:
+        return learned[key], "learned"
+    if key in BUILTIN:
+        return BUILTIN[key], "dict"
+    return None
+
+
+def parse_note(
+    raw: str,
+    *,
+    today: date | None = None,
+    learned: dict[str, str] | None = None,
+) -> Parsed | None:
+    """Parse a note. Returns None when no positive amount is found."""
+    today = today or date.today()
+    learned = {k.lower(): v for k, v in (learned or {}).items()}
+    text = (raw or "").strip()
+    if not text:
+        return None
+
+    day, rest = _extract_date(text, today)
+    amount, rest = _extract_amount(rest)
+    if not amount or amount <= 0:
+        return None
+
+    tokens = [
+        t for t in re.sub(r"[^\w\s&'-]", " ", rest).split()
+        if t.lower() not in STOPWORDS
+    ]
+
+    # Merchant: a brand or learned word first, then any keyword, then the first word.
+    def is_brand(t: str) -> bool:
+        return t.lower() in learned or t.lower() in BRANDS
+
+    merchant_idx = next(
+        (i for i, t in enumerate(tokens) if is_brand(t)),
+        next((i for i, t in enumerate(tokens) if _lookup(t, learned)), 0),
+    )
+    merchant_raw = tokens[merchant_idx] if tokens else "Expense"
+    merchant = merchant_raw[:1].upper() + merchant_raw[1:].lower()
+    note = " ".join(t for i, t in enumerate(tokens) if i != merchant_idx)
+
+    hit = _lookup(merchant, learned)
+    if hit is None:
+        hit = next((h for t in tokens if (h := _lookup(t, learned))), None)
+    category, confidence = hit if hit else ("Other", "fallback")
+
+    return Parsed(text, amount, day, merchant, category, note, confidence)
