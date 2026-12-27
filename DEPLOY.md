@@ -1,0 +1,32 @@
+# Deploy Tally for free
+
+Three pieces: a Postgres database (Neon), the API (Render), the web app (Vercel).
+Do them in this order. Keep every secret in the host's settings, never in git.
+
+## 1. Database: Neon
+1. Create a project at neon.tech.
+2. Copy the connection string (it starts with `postgresql://`). That is your `DATABASE_URL`.
+
+## 2. API: Render
+1. New > Web Service > connect this repo. Runtime: **Docker** (it finds the `Dockerfile`).
+2. Environment variables:
+   - `DATABASE_URL` = the Neon string
+   - `TALLY_SECRET` = a random string of 32+ characters (`python -c "import secrets; print(secrets.token_hex(32))"`)
+3. Health check path: `/health`.
+4. Deploy. Note the URL, for example `https://tally-api.onrender.com`.
+
+The free plan sleeps after about 15 idle minutes, so the first request after a break takes up to a minute.
+Tables are created on first start. Changing `TALLY_SECRET` signs everyone out.
+
+## 3. Web: Vercel
+1. Import this repo. Set **Root Directory** to `web`.
+2. Environment variable: `TALLY_API_URL` = the Render URL (no trailing slash).
+3. Deploy, then open the Vercel URL and create an account.
+
+## Install on a phone
+Open the Vercel URL in Chrome (Android) or Safari (iPhone), then "Add to Home screen".
+
+## Before inviting other people
+- Sign-in attempts are limited in memory on one API instance. That is enough for one Render instance.
+- The login token lives in browser storage. Move it to a secure cookie before real users arrive.
+- There is no password reset and no email check yet.

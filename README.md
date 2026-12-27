@@ -4,7 +4,7 @@ Type a quick note, get an expense. `swiggy 486 dinner yesterday` becomes ₹486,
 
 ## Status
 
-Step 4 of 5 done: note parser, multi-user API, and the web app with sign in, Add, Month and Insights screens (`web/`). Next: installable app, polish and deploy.
+Steps 1 to 4 done, step 5 (install and deploy) in progress: note parser, multi-user API, and the web app with sign in, Add, Month and Insights screens (`web/`). Next: installable app, polish and deploy.
 
 ## Run the tests
 
@@ -64,3 +64,5 @@ Open http://localhost:3000. The browser calls `/api/*` and Next forwards it to t
 Add screen: a week strip colored by how much you spent each day, a note box that shows how Tally reads what you type, one-tap repeats of your recent notes, and a category pill on every entry that teaches Tally a merchant.
 
 Month screen: a calendar heatmap (tap a day), category bars that filter the list, and every entry grouped by day. Insights screen: four plain sentences about the month and a strip of quiet to heavy days.
+
+Deploying: see [DEPLOY.md](DEPLOY.md). To run the API tests on Postgres, set `TALLY_TEST_DATABASE_URL` to an empty database.

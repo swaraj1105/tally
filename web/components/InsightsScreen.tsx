@@ -24,6 +24,8 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
     return () => { stale = true; };
   }, [month, today]);
 
+  // Show data only once it belongs to the month on screen, so a switch never flashes the old month.
+  const ready = ins?.month === month && data?.month === month;
   const name = monthLabel(month).split(" ")[0];
   const tier = tierFn(Object.values(data?.daily_totals ?? {}));
   const counts = [0, 0, 0, 0, 0];
@@ -33,7 +35,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
     }
   }
 
-  const cat = ins?.top_category;
+  const cat = ready ? ins?.top_category : null;
   const dayName = (iso: string) => fromIso(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -41,15 +43,15 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
       <MonthHeader month={month} today={today} onChange={setMonth} initials={initials} onAccount={onAccount} subtitle="Insights" />
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load insights. Check your connection and try again.</p>}
-      {!ins && !failed && <div aria-busy="true" className="h-64" />}
+      {!ready && !failed && <div aria-busy="true" className="h-64" />}
 
-      {ins && !cat && (
+      {ready && ins && !cat && (
         <p className="mt-6 text-[16px] leading-[1.6] text-muted">
           Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.
         </p>
       )}
 
-      {ins && cat && ins.top_merchant && ins.heaviest_day && (
+      {ready && ins && cat && ins.top_merchant && ins.heaviest_day && (
         <>
           <div className="mt-4 space-y-5 text-[16.5px] leading-[1.6]">
             <p><strong>{cat.name}</strong> is your biggest spend at <strong className="tnum">{inr(cat.amount)}</strong>, <strong className="tnum">{cat.percent}%</strong> of {name}.</p>

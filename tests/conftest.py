@@ -1,14 +1,21 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
 from tally.app import create_app
+from tally.db import Base, make_engine
 
 SECRET = "test-secret-at-least-32-chars-long!!"
 
 
 @pytest.fixture
 def client():
-    return TestClient(create_app("sqlite://", SECRET))
+    # Set TALLY_TEST_DATABASE_URL to run the whole suite against Postgres.
+    url = os.environ.get("TALLY_TEST_DATABASE_URL", "sqlite://")
+    if not url.startswith("sqlite"):
+        Base.metadata.drop_all(make_engine(url))
+    return TestClient(create_app(url, SECRET))
 
 
 @pytest.fixture
