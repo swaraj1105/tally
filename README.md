@@ -4,7 +4,7 @@ Type a quick note, get an expense. `swiggy 486 dinner yesterday` becomes ₹486,
 
 ## Status
 
-Step 3 of 5 done: note parser, multi-user API, and the web app's sign in and Add screen (`web/`). Month and Insights screens come next.
+Step 4 of 5 done: note parser, multi-user API, and the web app with sign in, Add, Month and Insights screens (`web/`). Next: installable app, polish and deploy.
 
 ## Run the tests
 
@@ -44,6 +44,7 @@ uvicorn --factory tally.app:create_app --reload
 | `DELETE /entries/{id}` | Removes an entry. |
 | `GET /rules`, `DELETE /rules/{merchant}` | The merchants this user has taught Tally. |
 | `POST /parse` | Same body as `POST /entries`. Shows how a note would be read, saves nothing. |
+| `GET /months/2026-12/insights` | Biggest category (and change on last month), top merchant, heaviest day, no-spend days. |
 | `GET /months/2026-12` | Total, daily average, category totals and per-day totals. |
 
 Every route except sign up and sign in only sees the signed-in user's own data.
@@ -61,3 +62,5 @@ npm run dev
 Open http://localhost:3000. The browser calls `/api/*` and Next forwards it to the API, so there is nothing to configure locally. If the API runs elsewhere, set `TALLY_API_URL`. `npm run build` makes a production build.
 
 Add screen: a week strip colored by how much you spent each day, a note box that shows how Tally reads what you type, one-tap repeats of your recent notes, and a category pill on every entry that teaches Tally a merchant.
+
+Month screen: a calendar heatmap (tap a day), category bars that filter the list, and every entry grouped by day. Insights screen: four plain sentences about the month and a strip of quiet to heavy days.

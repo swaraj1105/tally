@@ -12,8 +12,14 @@ export type Parsed = {
   category: Category; note: string; confidence: "learned" | "dict" | "fallback";
 };
 export type Month = {
-  month: string; total: number; daily_avg: number; entry_count: number;
+  month: string; total: number; daily_avg: number; days_counted: number; entry_count: number;
   category_totals: Record<Category, number>; daily_totals: Record<string, number>;
+};
+export type Insights = {
+  month: string; total: number; no_spend_days: number; days_counted: number;
+  top_category: { name: Category; amount: number; percent: number; previous_amount: number; change_percent: number | null } | null;
+  top_merchant: { name: string; count: number; amount: number } | null;
+  heaviest_day: { day: string; amount: number } | null;
 };
 export type Rule = { merchant: string; category: Category };
 
@@ -59,6 +65,7 @@ export const api = {
   remove: (id: number) => call<void>(`/entries/${id}`, { method: "DELETE" }),
   setCategory: (id: number, category: Category) => call<Entry>(`/entries/${id}`, { method: "PATCH", body: JSON.stringify({ category }) }),
   month: (month: string, today: string) => call<Month>(`/months/${month}?today=${today}`),
+  insights: (month: string, today: string) => call<Insights>(`/months/${month}/insights?today=${today}`),
   rules: () => call<Rule[]>("/rules"),
   removeRule: (merchant: string) => call<void>(`/rules/${encodeURIComponent(merchant)}`, { method: "DELETE" }),
 };
