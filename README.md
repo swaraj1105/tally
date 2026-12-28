@@ -14,6 +14,8 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 ## What it does
 
 - **Quick notes.** One text box. It shows how it read your note before you save it.
+- **Several expenses in one note.** `chai 20, samosa 30 yesterday` saves two entries, and one Undo removes both.
+- **Works offline.** With no connection the app still opens. Notes you type wait on the phone and save by themselves when you are back online, each exactly once.
 - **Learns from corrections.** Tap a category pill to say "this merchant is always Food". It re-labels your earlier entries and uses the rule from then on.
 - **Heatmap calendar.** Each day is one of five colors, scaled to your own spending.
 - **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
@@ -30,13 +32,14 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 227 tests, run on Python 3.10 and 3.12 and on Postgres |
+| Tests | pytest: 265 tests, run on Python 3.10 and 3.12 and on Postgres |
 
 Decisions worth knowing about:
 
-- **One parser, on the server.** The note box asks the API how a note would be read (`POST /parse`), so the preview and the saved entry can never disagree.
+- **One parser, on the server.** The note box asks the API how a note would be read (`POST /parse/items`), so the preview and the saved entry can never disagree.
 - **The browser only talks to its own origin.** Next.js forwards `/api/*` to the Python API. That removes CORS and lets the session cookie be HttpOnly and SameSite.
 - **Learned rules belong to a user.** One person calling a shop "Food" does not change how anyone else's notes are read.
+- **A note is saved once.** Each typed note carries an ID, so a retry after a lost reply returns the saved entries instead of adding them again.
 - **Logins are rate limited.** Five wrong passwords lock an email for 15 minutes. Changing a password signs out every other device.
 
 The note parser (`src/tally/parser.py`) handles amounts like `₹40`, `rs 40`, `40/-`, `1,20,000` and `1.5k`, and dates like `yesterday`, `friday`, `12 dec` and `5th`. About 110 example notes are checked in `tests/test_parser.py`.
@@ -79,8 +82,8 @@ Interactive docs are at `/docs` on a running API.
 | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Start and end a session. |
 | `POST /auth/password`, `POST /auth/delete` | Change password, delete the account. |
 | `GET /me` | The signed-in user. |
-| `POST /parse` | Show how a note would be read, saving nothing. |
-| `POST /entries`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`), edit and remove entries. |
+| `POST /parse`, `POST /parse/items` | Show how a note would be read, saving nothing. The second returns one item per expense. |
+| `POST /entries`, `POST /entries/items`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`), edit and remove entries. |
 | `PATCH /entries/{id}` | Set a category and teach Tally that merchant. |
 | `GET /rules`, `DELETE /rules/{merchant}` | See and forget what Tally learned. |
 | `GET /budgets`, `PUT /budgets/{category}`, `DELETE /budgets/{category}` | Monthly limits. |
@@ -92,6 +95,7 @@ Interactive docs are at `/docs` on a running API.
 - Login attempts are counted in memory, which is enough for one server instance.
 - There is no password reset by email and no email check at sign-up yet.
 - Amounts are whole rupees.
+- Offline, the entry list and the Month and Insights screens are empty, because they need the server. Only adding notes works.
 - The parser is rule based, so a merchant it does not know falls under Other until you teach it.
 
 ## License
