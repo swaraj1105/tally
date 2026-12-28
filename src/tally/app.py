@@ -15,7 +15,9 @@ from .db import Base, Entry, Rule, User, make_engine
 from .dictionary import CATEGORIES
 from .parser import parse_note
 from .ratelimit import RateLimiter
-from .security import DUMMY_HASH, hash_password, make_token, read_token, verify_password
+from .security import (
+    DUMMY_HASH, hash_password, make_token, read_token, session_version, verify_password,
+)
 
 COOKIE = "tally_session"
 SESSION_DAYS = 7
@@ -27,6 +29,11 @@ Category = Literal["Food", "Transport", "Bills", "Other"]
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=200)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
 
 
 class TokenOut(BaseModel):
@@ -135,8 +142,10 @@ def create_app(
     failed_logins = RateLimiter(login_failures, login_window)
     signups = RateLimiter(signups_per_hour, 3600)
 
-    def start_session(response: Response, request: Request, user_id: int) -> TokenOut:
-        token = make_token(user_id, secret, days=SESSION_DAYS)
+    def start_session(response: Response, request: Request, user: User) -> TokenOut:
+        token = make_token(
+            user.id, secret, days=SESSION_DAYS, version=session_version(user.password_hash, secret)
+        )
         secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
         # HttpOnly keeps the token out of page scripts; Lax keeps other sites from sending it.
         response.set_cookie(
@@ -166,9 +175,9 @@ def create_app(
     ) -> User:
         # Browsers send the session cookie; scripts and tests may send a Bearer token instead.
         token = creds.credentials if creds else request.cookies.get(COOKIE)
-        user_id = read_token(token, secret) if token else None
-        user = db.get(User, user_id) if user_id else None
-        if user is None:
+        claims = read_token(token, secret) if token else None
+        user = db.get(User, claims[0]) if claims else None
+        if user is None or claims[1] != session_version(user.password_hash, secret):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in to continue.")
         return user
 
@@ -197,7 +206,7 @@ def create_app(
         user = User(email=email, password_hash=hash_password(body.password))
         db.add(user)
         db.commit()
-        return start_session(response, request, user.id)
+        return start_session(response, request, user)
 
     @app.post("/auth/login", response_model=TokenOut)
     def login(body: Credentials, db: DB, request: Request, response: Response):
@@ -210,7 +219,24 @@ def create_app(
             failed_logins.hit(email)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is wrong.")
         failed_logins.reset(email)
-        return start_session(response, request, user.id)
+        return start_session(response, request, user)
+
+    @app.post("/auth/password", response_model=TokenOut)
+    def change_password(
+        body: PasswordChange, db: DB, user: Me, request: Request, response: Response
+    ):
+        """Needs the current password. Every other session is signed out; this one stays in."""
+        if failed_logins.blocked(user.email):
+            raise too_many()
+        if not verify_password(body.current_password, user.password_hash):
+            failed_logins.hit(user.email)
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password is wrong.")
+        if body.new_password == body.current_password:
+            raise HTTPException(422, "Choose a different password.")
+        failed_logins.reset(user.email)
+        user.password_hash = hash_password(body.new_password)
+        db.commit()
+        return start_session(response, request, user)
 
     @app.post("/auth/logout", status_code=204)
     def logout(response: Response):
