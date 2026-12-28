@@ -1,6 +1,8 @@
 """The Tally HTTP API."""
 
 import calendar
+import csv
+import io
 import os
 from datetime import date, timedelta
 from typing import Annotated, Iterator, Literal
@@ -8,7 +10,7 @@ from typing import Annotated, Iterator, Literal
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .db import Base, Entry, Rule, User, make_engine
@@ -34,6 +36,10 @@ class Credentials(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=8, max_length=200)
+
+
+class PasswordOnly(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
 
 
 class TokenOut(BaseModel):
@@ -238,6 +244,21 @@ def create_app(
         db.commit()
         return start_session(response, request, user)
 
+    @app.post("/auth/delete", status_code=204)
+    def delete_account(body: PasswordOnly, db: DB, user: Me, response: Response):
+        """Permanently removes the account and everything in it. Needs the password."""
+        if failed_logins.blocked(user.email):
+            raise too_many()
+        if not verify_password(body.password, user.password_hash):
+            failed_logins.hit(user.email)
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "That password is wrong.")
+        db.execute(delete(Entry).where(Entry.user_id == user.id))
+        db.execute(delete(Rule).where(Rule.user_id == user.id))
+        db.delete(user)
+        db.commit()
+        response.delete_cookie(COOKIE, path="/")
+        response.status_code = 204
+
     @app.post("/auth/logout", status_code=204)
     def logout(response: Response):
         response.delete_cookie(COOKIE, path="/")
@@ -296,6 +317,22 @@ def create_app(
         db.delete(own_entry(db, user, entry_id))
         db.commit()
         return Response(status_code=204)
+
+    @app.get("/export.csv")
+    def export_csv(db: DB, user: Me):
+        """Every entry, oldest first, as a spreadsheet file."""
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["date", "merchant", "amount", "category", "note", "typed"])
+        rows = db.scalars(select(Entry).where(Entry.user_id == user.id).order_by(Entry.day, Entry.id))
+        for e in rows:
+            writer.writerow([e.day.isoformat(), _safe_cell(e.merchant), e.amount, e.category,
+                             _safe_cell(e.note), _safe_cell(e.raw)])
+        name = f"tally-{date.today().isoformat()}.csv"
+        return Response(
+            out.getvalue(), media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
 
     @app.patch("/entries/{entry_id}", response_model=EntryOut)
     def set_category(entry_id: int, body: CategoryIn, db: DB, user: Me):
@@ -411,6 +448,11 @@ def create_app(
         )
 
     return app
+
+
+def _safe_cell(value: str) -> str:
+    """Stop a spreadsheet from running a typed note like "=1+1" as a formula."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
 def _days_counted(start: date, end: date, today: date | None) -> int:

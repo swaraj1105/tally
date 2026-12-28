@@ -51,6 +51,7 @@ export const api = {
   login: (email: string, password: string) => call<unknown>("/auth/login", post({ email, password }), false),
   changePassword: (current_password: string, new_password: string) =>
     call<unknown>("/auth/password", post({ current_password, new_password })),
+  deleteAccount: (password: string) => call<void>("/auth/delete", post({ password })),
   logout: () => call<void>("/auth/logout", { method: "POST" }, false),
   me: () => call<{ id: number; email: string }>("/me"),
   parse: (note: string, day: string, today: string) => call<Parsed | null>("/parse", post({ note, day, today })),
