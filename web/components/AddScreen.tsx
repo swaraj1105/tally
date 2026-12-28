@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, CATEGORIES, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
 import { addDays, dayHeading, inr, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
 
+import { enqueue, flush, isOffline, pendingFor } from "@/lib/offline";
+
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
-export default function AddScreen({ today, selected, setSelected, initials, onAccount }: {
-  today: string; selected: string; setSelected: (d: string) => void; initials: string; onAccount: () => void;
+export default function AddScreen({ email, today, selected, setSelected, initials, onAccount }: {
+  email: string; today: string; selected: string; setSelected: (d: string) => void; initials: string; onAccount: () => void;
 }) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Parsed[]>([]);
@@ -18,6 +20,8 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [editing, setEditing] = useState<{ id: number; text: string; error: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undoIds?: number[] } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [waiting, setWaiting] = useState(() => pendingFor(email).length);
+  const [offline, setOffline] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // The strip shows the week that holds the selected day, so older days are reachable.
@@ -43,7 +47,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     if (!text.trim()) { setPreview([]); return; }
     let stale = false;
     const t = setTimeout(() => {
-      api.parse(text, selected, today).then((p) => { if (!stale) setPreview(p); }).catch(() => {});
+      api.parse(text, selected, today).then((p) => { if (!stale) setPreview(p); }).catch(() => { if (!stale) setPreview([]); });
     }, 180);
     return () => { stale = true; clearTimeout(t); };
   }, [text, selected, today]);
@@ -57,22 +61,63 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   async function log(note: string) {
     if (!note.trim()) { setHint('Type what you spent, for example "chai 20".'); return; }
     setHint("");
+    let added: Entry[];
     try {
-      const added = await api.add(note, selected, today);
-      const first = added[0];
-      setText("");
-      setPreview([]);
-      setSelected(first.day > today ? selected : first.day);
-      await refresh();
-      const total = added.reduce((n, e) => n + e.amount, 0);
-      showToast({
-        text: added.length === 1 ? `Logged ${inr(first.amount)} · ${first.category}` : `Logged ${added.length} items · ${inr(total)}`,
-        undoIds: added.map((e) => e.id),
-      });
+      added = await api.add(note, selected, today);
     } catch (err) {
-      setHint(err instanceof Error ? err.message : "Could not save. Try again.");
+      if (isOffline(err)) {
+        if (!/\d/.test(note)) { setHint('Add an amount, for example "chai 20".'); return; }
+        enqueue({ email, note, day: selected, today });
+        setWaiting(pendingFor(email).length);
+        setText("");
+        setPreview([]);
+        showToast({ text: "Saved on this phone. It will sync when you are back online." });
+      } else {
+        setHint(err instanceof Error ? err.message : "Could not save. Try again.");
+      }
+      return;
     }
+    const first = added[0];
+    setText("");
+    setPreview([]);
+    setSelected(first.day > today ? selected : first.day);
+    await refresh().catch(() => {});
+    const total = added.reduce((n, e) => n + e.amount, 0);
+    showToast({
+      text: added.length === 1 ? `Logged ${inr(first.amount)} · ${first.category}` : `Logged ${added.length} items · ${inr(total)}`,
+      undoIds: added.map((e) => e.id),
+    });
   }
+
+  // Send notes typed offline: when the app opens, when the connection returns, and while some still wait.
+  const sync = useCallback(async () => {
+    if (pendingFor(email).length === 0) return;
+    const { synced, dropped } = await flush(email);
+    setWaiting(pendingFor(email).length);
+    if (synced + dropped === 0) return;
+    await refresh().catch(() => {});
+    showToast({
+      text: synced ? `Synced ${synced} ${synced === 1 ? "note" : "notes"} from this phone` : "A saved note had no amount and was removed",
+    });
+  }, [email, refresh]);
+
+  useEffect(() => {
+    setOffline(!navigator.onLine);
+    const up = () => { setOffline(false); sync(); };
+    const down = () => setOffline(true);
+    const visible = () => { if (document.visibilityState === "visible") sync(); };
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    document.addEventListener("visibilitychange", visible);
+    sync();
+    const timer = setInterval(sync, 30000);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+      document.removeEventListener("visibilitychange", visible);
+      clearInterval(timer);
+    };
+  }, [sync]);
 
   async function undo() {
     if (!toast?.undoIds) return;
@@ -191,7 +236,12 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
       </form>
 
       <div className="mt-1.5 flex min-h-[22px] items-center gap-1.5 px-1 text-[12px] text-muted" aria-live="polite">
-        {hint ? <span className="font-medium text-accent">{hint}</span> : preview.length > 0 ? (
+        {hint ? <span className="font-medium text-accent">{hint}</span> : preview.length === 0 && (offline || waiting > 0) ? (
+          <span className="font-medium">
+            {offline ? "Offline. Notes you add are saved on this phone." : "Syncing notes saved on this phone."}
+            {waiting > 0 ? ` ${waiting} waiting.` : ""}
+          </span>
+        ) : preview.length > 0 ? (
           <>
             <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: preview.every((p) => p.confidence === "learned") ? "var(--accent)" : "var(--muted)" }} />
             <span>
