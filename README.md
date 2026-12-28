@@ -17,7 +17,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Learns from corrections.** Tap a category pill to say "this merchant is always Food". It re-labels your earlier entries and uses the rule from then on.
 - **Heatmap calendar.** Each day is one of five colors, scaled to your own spending.
 - **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
-- **Budgets.** A monthly limit per category, with a warning once you pass 80%.
+- **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
 - **Many users.** Every account only sees its own data.
 - **Your data stays yours.** Export everything as CSV, change your password, or delete the account and all its data.
 - **Installable.** Works as an app on a phone's home screen.
