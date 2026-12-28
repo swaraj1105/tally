@@ -158,3 +158,71 @@ def parse_note(
     category, confidence = hit if hit else ("Other", "fallback")
 
     return Parsed(text, amount, day, merchant, category, note, confidence)
+
+
+MAX_ITEMS = 10
+_RE_SPLIT = re.compile(r"[;\n+]|(?<!\d),|,(?!\d)|\s&\s|\s+and\s+", re.I)
+_RE_CHUNK = re.compile(
+    rf"\s*[^\d₹]+?\s*(?:₹|rs\.?\s*|inr\s*)?(?:{_NUM})\s*(?:k\b|/-)?", re.I
+)
+
+
+def _split_bare(text: str) -> list[str]:
+    """Split "chai 20 samosa 30" into items, only when every piece is a clean "words amount"."""
+    chunks = _RE_CHUNK.findall(text)
+    if len(chunks) < 2 or "".join(chunks) != text:
+        return [text]
+    for c in chunks:
+        amount, _ = _extract_amount(c)
+        if amount is None or amount < 10:
+            return [text]
+    return [c.strip() for c in chunks]
+
+
+def parse_many(
+    raw: str,
+    *,
+    today: date | None = None,
+    default_day: date | None = None,
+    learned: dict[str, str] | None = None,
+) -> list[Parsed]:
+    """Parse a note that may hold several expenses ("chai 20, samosa 30 yesterday").
+
+    A piece with no amount is joined to its neighbour, so "dinner and drinks 500" stays one
+    expense. One date named anywhere applies to every item that has no date of its own.
+    """
+    today = today or date.today()
+    text = (raw or "").strip()
+    if not text:
+        return []
+
+    def one(seg: str, day: date | None = None) -> Parsed | None:
+        return parse_note(seg, today=today, default_day=day or default_day, learned=learned)
+
+    pieces = [p.strip() for p in _RE_SPLIT.split(text) if p and p.strip()]
+    segments: list[str] = []
+    pending = ""
+    for piece in pieces:
+        candidate = f"{pending} {piece}".strip()
+        if one(candidate):
+            segments.append(candidate)
+            pending = ""
+        else:
+            pending = candidate
+    if pending:
+        if not segments:
+            return []
+        segments[-1] = f"{segments[-1]} {pending}"
+    if len(segments) == 1:
+        segments = _split_bare(segments[0])
+    segments = segments[:MAX_ITEMS]
+
+    dates = {d for s in segments if (d := _extract_date(s, today)[0])}
+    shared = dates.pop() if len(dates) == 1 else None
+    items = []
+    for seg in segments:
+        has_date = _extract_date(seg, today)[0] is not None
+        item = one(seg, None if has_date else shared)
+        if item:
+            items.append(item)
+    return items
