@@ -5,7 +5,7 @@ KEYWORDS are generic words ("lunch", "bus"): they only set the category, and
 become the merchant when no brand is present.
 """
 
-CATEGORIES = ("Food", "Transport", "Bills", "Other")
+CATEGORIES = ("Food", "Groceries", "Transport", "Bills", "Shopping", "Health", "Entertainment", "Other")
 
 
 def _group(**by_category: str) -> dict[str, str]:
@@ -13,18 +13,25 @@ def _group(**by_category: str) -> dict[str, str]:
 
 
 BRANDS: dict[str, str] = _group(
-    Food="swiggy zomato bigbasket zepto blinkit instamart dmart dominos kfc mcdonalds starbucks",
+    Food="swiggy zomato dominos kfc mcdonalds starbucks",
+    Groceries="bigbasket zepto blinkit instamart dmart",
     Transport="uber ola rapido irctc redbus namma",
-    Bills="airtel jio vi vodafone bescom msedcl netflix spotify hotstar",
-    Other="amazon flipkart myntra bookmyshow decathlon",
+    Bills="airtel jio vi vodafone bescom msedcl",
+    Shopping="amazon flipkart myntra decathlon",
+    Health="apollo pharmeasy",
+    Entertainment="netflix spotify hotstar bookmyshow",
 )
 
 KEYWORDS: dict[str, str] = _group(
-    Food="chai tea coffee dinner lunch breakfast snacks snack bakery groceries grocery "
-    "vegetables veggies fruits milk biryani juice restaurant cafe canteen mess dosa idli pizza burger",
+    Food="chai tea coffee dinner lunch breakfast snacks snack bakery "
+    "biryani juice restaurant cafe canteen mess dosa idli pizza burger",
+    Groceries="groceries grocery vegetables veggies fruits milk",
     Transport="auto metro fuel petrol diesel cab taxi bus train parking toll bike flight",
     Bills="rent wifi broadband electricity bill water gas lpg recharge postpaid insurance emi subscription",
-    Other="pharmacy medicine doctor movie gym haircut salon gift",
+    Shopping="clothes shoes shirt electronics gift",
+    Health="pharmacy medicine doctor hospital dentist clinic gym",
+    Entertainment="movie movies game games concert",
+    Other="haircut salon",
 )
 
 BUILTIN: dict[str, str] = {**KEYWORDS, **BRANDS}

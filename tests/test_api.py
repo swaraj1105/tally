@@ -166,7 +166,7 @@ def test_delete_rule_restores_the_built_in_category(client, auth):
     e = add(client, auth, "amazon 500").json()
     client.patch(f"/entries/{e['id']}", json={"category": "Food"}, headers=auth)
     assert client.delete("/rules/amazon", headers=auth).status_code == 204
-    assert add(client, auth, "amazon 10").json()["category"] == "Other"
+    assert add(client, auth, "amazon 10").json()["category"] == "Shopping"
     assert client.delete("/rules/amazon", headers=auth).status_code == 404
 
 
@@ -177,7 +177,10 @@ def test_month_summary(client, auth):
     m = client.get("/months/2026-12?today=2026-12-27", headers=auth).json()
     assert m["total"] == 1406
     assert m["entry_count"] == 5
-    assert m["category_totals"] == {"Food": 1046, "Transport": 360, "Bills": 0, "Other": 0}
+    assert m["category_totals"] == {
+        "Food": 1046, "Groceries": 0, "Transport": 360, "Bills": 0,
+        "Shopping": 0, "Health": 0, "Entertainment": 0, "Other": 0,
+    }
     assert m["daily_totals"] == {"2026-12-26": 520, "2026-12-27": 886}
     assert m["daily_avg"] == 52  # 1406 / 27 days so far
 
@@ -185,7 +188,9 @@ def test_month_summary(client, auth):
 def test_empty_month_has_zeroes(client, auth):
     m = client.get("/months/2026-11", headers=auth).json()
     assert (m["total"], m["entry_count"], m["daily_avg"], m["daily_totals"]) == (0, 0, 0, {})
-    assert set(m["category_totals"]) == {"Food", "Transport", "Bills", "Other"}
+    assert set(m["category_totals"]) == {
+        "Food", "Groceries", "Transport", "Bills", "Shopping", "Health", "Entertainment", "Other",
+    }
 
 
 def test_past_month_averages_over_the_whole_month(client, auth):
@@ -244,7 +249,7 @@ def test_parse_needs_sign_in(client):
 # ---------- insights ----------
 def seed(client, auth):
     for note in ["swiggy 486 dinner", "swiggy 520 yesterday", "uber 312", "rent 2640 1st",
-                 "bigbasket 1120 yesterday", "swiggy 410 24th", "tea 40 3 nov", "swiggy 100 4 nov"]:
+                 "biryani 1120 yesterday", "swiggy 410 24th", "tea 40 3 nov", "swiggy 100 4 nov"]:
         assert add(client, auth, note).status_code == 201
 
 

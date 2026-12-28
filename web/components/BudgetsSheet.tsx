@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { api, CATEGORIES, type Budgets, type Category } from "@/lib/api";
+import { api, type Budgets, type Category } from "@/lib/api";
+import { useCategories } from "@/lib/categories";
 
 export default function BudgetsSheet({ budgets, onClose, onSaved }: {
   budgets: Budgets; onClose: () => void; onSaved: (b: Budgets) => void;
 }) {
+  const { names: CATEGORIES } = useCategories();
   const [values, setValues] = useState<Record<Category, string>>(
-    () => Object.fromEntries(CATEGORIES.map((c) => [c, budgets[c] ? String(budgets[c]) : ""])) as Record<Category, string>);
+    () => Object.fromEntries(CATEGORIES.map((c) => [c, budgets[c] ? String(budgets[c]) : ""])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

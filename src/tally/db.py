@@ -50,6 +50,16 @@ class Rule(Base):
     category: Mapped[str] = mapped_column(String(20))
 
 
+class CustomCategory(Base):
+    """A category the user made, on top of the built-in ones."""
+
+    __tablename__ = "custom_categories"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(20))
+
+
 class Budget(Base):
     """A monthly limit, in rupees, for one category."""
 
