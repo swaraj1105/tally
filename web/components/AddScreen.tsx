@@ -55,6 +55,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   }
 
   async function log(note: string) {
+    if (!note.trim()) { setHint('Type what you spent, for example "chai 20".'); return; }
     setHint("");
     try {
       const e = await api.add(note, selected, today);
@@ -84,6 +85,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editing) return;
+    if (!editing.text.trim()) { setEditing({ ...editing, error: 'Type what you spent, for example "chai 20".' }); return; }
     try {
       const saved = await api.edit(editing.id, editing.text, today);
       setEditing(null);
