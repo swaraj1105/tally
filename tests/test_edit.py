@@ -23,7 +23,7 @@ def test_edit_can_move_the_day_with_words(client, auth):
 def test_edit_can_change_the_merchant_and_category(client, auth):
     e = add(client, auth, "uber 312").json()
     out = put(client, auth, e["id"], "bigbasket 312").json()
-    assert (out["merchant"], out["category"]) == ("Bigbasket", "Food")
+    assert (out["merchant"], out["category"]) == ("Bigbasket", "Groceries")
 
 
 def test_edit_uses_your_learned_rules(client, auth):

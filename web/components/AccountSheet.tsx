@@ -2,10 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
+import { useCategories } from "@/lib/categories";
 
 export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
 }) {
+  const { categories, add: addCategory, remove: removeCategory } = useCategories();
+  const [catName, setCatName] = useState("");
+  const [catMsg, setCatMsg] = useState("");
+  const [confirmCat, setConfirmCat] = useState<string | null>(null);
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [pw, setPw] = useState<{ open: boolean; current: string; next: string; busy: boolean; msg: string; ok: boolean }>(
     { open: false, current: "", next: "", busy: false, msg: "", ok: false });
@@ -15,6 +20,28 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
   async function forget(merchant: string) {
     await api.removeRule(merchant);
     setRules((r) => (r ?? []).filter((x) => x.merchant !== merchant));
+  }
+
+  async function makeCategory(e: React.FormEvent) {
+    e.preventDefault();
+    if (!catName.trim()) return;
+    try {
+      await addCategory(catName);
+      setCatName(""); setCatMsg("");
+    } catch (err) {
+      setCatMsg(err instanceof Error ? err.message : "Could not add it. Try again.");
+    }
+  }
+
+  async function dropCategory(name: string) {
+    try {
+      await removeCategory(name);
+      setConfirmCat(null);
+      // Rules pointing at it were removed with it.
+      api.rules().then(setRules).catch(() => {});
+    } catch (err) {
+      setCatMsg(err instanceof Error ? err.message : "Could not remove it. Try again.");
+    }
   }
 
   async function changePassword(e: React.FormEvent) {
@@ -67,6 +94,30 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
                 className="px-1 text-[15px] font-bold text-muted">×</button>
             </div>
           ))}
+        </div>
+
+        <h2 className="mb-2 text-[12px] font-semibold text-muted">Your categories</h2>
+        <div className="mb-4 space-y-1.5">
+          {categories.filter((c) => c.custom).map((c) => (
+            <div key={c.name} className="flex items-center justify-between rounded-xl bg-muted-bg px-3 py-2 text-[13px]">
+              <strong className="min-w-0 truncate">{c.name}</strong>
+              {confirmCat === c.name ? (
+                <span className="flex shrink-0 items-center gap-2 text-[12px]">
+                  <button type="button" onClick={() => dropCategory(c.name)} className="font-bold text-accent underline">Remove, entries go to Other</button>
+                  <button type="button" onClick={() => setConfirmCat(null)} className="font-semibold text-muted">Keep</button>
+                </span>
+              ) : (
+                <button type="button" onClick={() => setConfirmCat(c.name)} aria-label={`Remove ${c.name}`}
+                  className="px-1 text-[15px] font-bold text-muted">×</button>
+              )}
+            </div>
+          ))}
+          <form onSubmit={makeCategory} className="flex gap-2">
+            <input id="category-name" value={catName} maxLength={20} placeholder="New category, for example Pet care" autoComplete="off"
+              onChange={(e) => { setCatName(e.target.value); setCatMsg(""); }} className={`${input} min-w-0 flex-1`} />
+            <button type="submit" className="rounded-xl bg-accent px-4 text-[13px] font-bold text-accent-ink">Add</button>
+          </form>
+          {catMsg && <p role="alert" className="text-[12.5px] font-medium text-accent">{catMsg}</p>}
         </div>
 
         {pw.msg && !pw.open && <p role="status" className="mb-3 text-center text-[12.5px] font-medium text-muted">{pw.msg}</p>}

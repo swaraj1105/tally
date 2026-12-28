@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, CATEGORIES, type Budgets, type Category, type Entry, type Month } from "@/lib/api";
+import { api, type Budgets, type Category, type Entry, type Month } from "@/lib/api";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierBounds, tierFn, TIER_WORDS } from "@/lib/format";
+import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
 import MonthHeader from "./MonthHeader";
 
@@ -13,6 +14,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   today: string; selected: string; setSelected: (d: string) => void;
   initials: string; onAccount: () => void; onAddToDay: () => void;
 }) {
+  const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(selected));
   const [data, setData] = useState<Month | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -44,6 +46,9 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const visible = entries.filter((e) => !filter || e.category === filter);
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
   const total = data?.total ?? 0;
+  // With many categories, show the ones that matter this month: spent in, limited, or being filtered.
+  const active = CATEGORIES.filter((c) => (data?.category_totals[c] ?? 0) > 0 || budgets[c] || filter === c);
+  const barCategories = active.length ? active : CATEGORIES;
 
   return (
     <main className="mx-auto min-h-dvh max-w-[430px] px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -122,7 +127,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   </div>
                 </div>
                 <div className="space-y-2.5 border border-line bg-card p-3" style={{ borderRadius: "var(--radius-card)" }}>
-                  {CATEGORIES.map((c) => {
+                  {barCategories.map((c) => {
                     const v = data.category_totals[c] ?? 0;
                     const pct = total ? Math.round((v * 100) / total) : 0;
                     const limit = budgets[c];

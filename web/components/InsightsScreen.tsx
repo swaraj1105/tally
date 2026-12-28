@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, CATEGORIES, type Budgets, type Insights, type Month } from "@/lib/api";
+import { api, type Budgets, type Insights, type Month } from "@/lib/api";
 import { daysInMonth, fromIso, inr, monthLabel, monthOf, tierFn } from "@/lib/format";
+import { useCategories } from "@/lib/categories";
 import MonthHeader from "./MonthHeader";
 
 const TIER_NAMES = ["no spend", "quiet", "light", "middling", "heavy"];
@@ -10,6 +11,7 @@ const TIER_NAMES = ["no spend", "quiet", "light", "middling", "heavy"];
 export default function InsightsScreen({ today, initials, onAccount, ruleCount }: {
   today: string; initials: string; onAccount: () => void; ruleCount: number | null;
 }) {
+  const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(today));
   const [ins, setIns] = useState<Insights | null>(null);
   const [data, setData] = useState<Month | null>(null);

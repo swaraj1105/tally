@@ -4,6 +4,7 @@ import calendar
 import csv
 import io
 import os
+import re
 from datetime import date, timedelta
 from typing import Annotated, Iterator, Literal
 
@@ -14,7 +15,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from .db import Budget, Entry, Rule, User, init_db, make_engine
+from .db import Budget, CustomCategory, Entry, Rule, User, init_db, make_engine
 from .dictionary import CATEGORIES
 from .parser import parse_many, parse_note
 from .ratelimit import RateLimiter
@@ -25,7 +26,8 @@ from .security import (
 COOKIE = "tally_session"
 SESSION_DAYS = 7
 
-Category = Literal["Food", "Transport", "Bills", "Other"]
+MAX_CUSTOM_CATEGORIES = 12
+_RE_CATEGORY_NAME = re.compile(r"^\w[\w &'-]{0,19}$")
 
 
 # ---------- request and response shapes ----------
@@ -79,8 +81,17 @@ class EntryOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class CategoryName(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class CategoryOut(BaseModel):
+    name: str
+    custom: bool
+
+
 class CategoryIn(BaseModel):
-    category: Category
+    category: str = Field(min_length=1, max_length=20)
 
 
 class RuleOut(BaseModel):
@@ -205,6 +216,20 @@ def create_app(
         rows = db.scalars(select(Rule).where(Rule.user_id == user.id))
         return {r.merchant: r.category for r in rows}
 
+    def categories_for(db: Session, user: User) -> list[str]:
+        """Built-in categories, then the user's own in the order they were made."""
+        custom = db.scalars(
+            select(CustomCategory.name).where(CustomCategory.user_id == user.id).order_by(CustomCategory.id)
+        ).all()
+        return [*CATEGORIES, *custom]
+
+    def known_category(db: Session, user: User, name: str) -> str:
+        """The category's proper spelling, or a 422 when this user has no such category."""
+        for c in categories_for(db, user):
+            if c.lower() == name.strip().lower():
+                return c
+        raise HTTPException(422, "There is no category with that name.")
+
     def own_entry(db: Session, user: User, entry_id: int) -> Entry:
         entry = db.get(Entry, entry_id)
         if entry is None or entry.user_id != user.id:
@@ -267,6 +292,7 @@ def create_app(
         db.execute(delete(Entry).where(Entry.user_id == user.id))
         db.execute(delete(Rule).where(Rule.user_id == user.id))
         db.execute(delete(Budget).where(Budget.user_id == user.id))
+        db.execute(delete(CustomCategory).where(CustomCategory.user_id == user.id))
         db.delete(user)
         db.commit()
         response.delete_cookie(COOKIE, path="/")
@@ -361,7 +387,7 @@ def create_app(
         user: Me,
         month: Annotated[str | None, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] = None,
         day: date | None = None,
-        category: Category | None = None,
+        category: str | None = None,
     ):
         q = select(Entry).where(Entry.user_id == user.id)
         if month:
@@ -370,7 +396,7 @@ def create_app(
         if day:
             q = q.where(Entry.day == day)
         if category:
-            q = q.where(Entry.category == category)
+            q = q.where(Entry.category == known_category(db, user, category))
         return db.scalars(q.order_by(Entry.day.desc(), Entry.id.desc())).all()
 
     @app.delete("/entries/{entry_id}", status_code=204)
@@ -413,20 +439,56 @@ def create_app(
     def set_category(entry_id: int, body: CategoryIn, db: DB, user: Me):
         """Teach Tally: this merchant is this category, now and for new notes."""
         entry = own_entry(db, user, entry_id)
+        category = known_category(db, user, body.category)
         key = entry.merchant.lower()
         rule = db.scalar(select(Rule).where(Rule.user_id == user.id, Rule.merchant == key))
         if rule:
-            rule.category = body.category
+            rule.category = category
         else:
-            db.add(Rule(user_id=user.id, merchant=key, category=body.category))
+            db.add(Rule(user_id=user.id, merchant=key, category=category))
         same = db.scalars(
             select(Entry).where(Entry.user_id == user.id, func.lower(Entry.merchant) == key)
         )
         for e in same:
-            e.category = body.category
+            e.category = category
         db.commit()
         db.refresh(entry)
         return entry
+
+    # ----- categories -----
+    @app.get("/categories", response_model=list[CategoryOut])
+    def list_categories(db: DB, user: Me):
+        return [CategoryOut(name=c, custom=c not in CATEGORIES) for c in categories_for(db, user)]
+
+    @app.post("/categories", response_model=CategoryOut, status_code=201)
+    def add_category(body: CategoryName, db: DB, user: Me):
+        name = " ".join(body.name.split())
+        if not _RE_CATEGORY_NAME.match(name):
+            raise HTTPException(422, "Use 1 to 20 letters, numbers or spaces for the name.")
+        existing = categories_for(db, user)
+        if any(c.lower() == name.lower() for c in existing):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You already have a category with that name.")
+        if len(existing) - len(CATEGORIES) >= MAX_CUSTOM_CATEGORIES:
+            raise HTTPException(422, f"You can make up to {MAX_CUSTOM_CATEGORIES} categories of your own.")
+        db.add(CustomCategory(user_id=user.id, name=name))
+        db.commit()
+        return CategoryOut(name=name, custom=True)
+
+    @app.delete("/categories/{name}", status_code=204)
+    def delete_category(name: str, db: DB, user: Me):
+        """Remove one of your own categories. Its entries move to Other; its budget and rules are removed."""
+        row = db.scalar(select(CustomCategory).where(
+            CustomCategory.user_id == user.id, func.lower(CustomCategory.name) == name.strip().lower()
+        ))
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no category of yours with that name.")
+        for e in db.scalars(select(Entry).where(Entry.user_id == user.id, Entry.category == row.name)):
+            e.category = "Other"
+        db.execute(delete(Rule).where(Rule.user_id == user.id, Rule.category == row.name))
+        db.execute(delete(Budget).where(Budget.user_id == user.id, Budget.category == row.name))
+        db.delete(row)
+        db.commit()
+        return Response(status_code=204)
 
     # ----- rules -----
     @app.get("/rules", response_model=list[RuleOut])
@@ -448,10 +510,12 @@ def create_app(
     @app.get("/budgets", response_model=list[BudgetOut])
     def list_budgets(db: DB, user: Me):
         rows = db.scalars(select(Budget).where(Budget.user_id == user.id)).all()
-        return sorted(rows, key=lambda b: CATEGORIES.index(b.category))
+        order = categories_for(db, user)
+        return sorted(rows, key=lambda b: order.index(b.category) if b.category in order else len(order))
 
     @app.put("/budgets/{category}", response_model=BudgetOut)
-    def set_budget(category: Category, body: BudgetIn, db: DB, user: Me):
+    def set_budget(category: str, body: BudgetIn, db: DB, user: Me):
+        category = known_category(db, user, category)
         row = db.scalar(select(Budget).where(Budget.user_id == user.id, Budget.category == category))
         if row:
             row.amount = body.amount
@@ -462,7 +526,8 @@ def create_app(
         return row
 
     @app.delete("/budgets/{category}", status_code=204)
-    def delete_budget(category: Category, db: DB, user: Me):
+    def delete_budget(category: str, db: DB, user: Me):
+        category = known_category(db, user, category)
         row = db.scalar(select(Budget).where(Budget.user_id == user.id, Budget.category == category))
         if row is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No budget set for that category.")
@@ -482,7 +547,7 @@ def create_app(
         rows = db.scalars(
             select(Entry).where(Entry.user_id == user.id, Entry.day >= start, Entry.day <= end)
         ).all()
-        cats = {c: 0 for c in CATEGORIES}
+        cats = {c: 0 for c in categories_for(db, user)}
         daily: dict[date, int] = {}
         for e in rows:
             cats[e.category] = cats.get(e.category, 0) + e.amount
@@ -523,7 +588,7 @@ def create_app(
             m[1] += 1
             m[2] += e.amount
 
-        top_name = max(CATEGORIES, key=lambda c: cats.get(c, 0))
+        top_name = max(cats, key=lambda c: cats[c])
         prev_end = start - timedelta(days=1)
         prev_start = prev_end.replace(day=1)
         previous = db.scalar(

@@ -8,6 +8,7 @@ import BottomNav, { type Screen } from "@/components/BottomNav";
 import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
 import { api, setUnauthorizedHandler } from "@/lib/api";
+import { CategoriesProvider } from "@/lib/categories";
 import { isoDay } from "@/lib/format";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
@@ -52,7 +53,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
 
   const common = { today, initials, onAccount: () => setAccount(true) };
   return (
-    <>
+    <CategoriesProvider>
       {screen === "add" && <AddScreen {...common} email={email} selected={selected} setSelected={setSelected} />}
       {screen === "month" && (
         <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
@@ -60,6 +61,6 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       {screen === "insights" && <InsightsScreen {...common} ruleCount={ruleCount} />}
       <BottomNav screen={screen} onChange={setScreen} />
       {account && <AccountSheet email={email} onClose={() => setAccount(false)} onSignOut={onSignOut} />}
-    </>
+    </CategoriesProvider>
   );
 }

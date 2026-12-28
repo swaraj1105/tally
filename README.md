@@ -17,6 +17,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Several expenses in one note.** `chai 20, samosa 30 yesterday` saves two entries, and one Undo removes both.
 - **Works offline.** With no connection the app still opens. Notes you type wait on the phone and save by themselves when you are back online, each exactly once.
 - **Learns from corrections.** Tap a category pill to say "this merchant is always Food". It re-labels your earlier entries and uses the rule from then on.
+- **Categories you can extend.** Eight built in (Food, Groceries, Transport, Bills, Shopping, Health, Entertainment, Other), plus up to 12 of your own. Make one from the category sheet on any entry or from the account sheet.
 - **Heatmap calendar.** Each day is one of five colors, scaled to your own spending.
 - **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
 - **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
@@ -32,7 +33,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 265 tests, run on Python 3.10 and 3.12 and on Postgres |
+| Tests | pytest: 284 tests, run on Python 3.10 and 3.12 and on Postgres |
 
 Decisions worth knowing about:
 
@@ -85,6 +86,7 @@ Interactive docs are at `/docs` on a running API.
 | `POST /parse`, `POST /parse/items` | Show how a note would be read, saving nothing. The second returns one item per expense. |
 | `POST /entries`, `POST /entries/items`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`), edit and remove entries. |
 | `PATCH /entries/{id}` | Set a category and teach Tally that merchant. |
+| `GET /categories`, `POST /categories`, `DELETE /categories/{name}` | The built-in and your own categories. Removing one moves its entries to Other. |
 | `GET /rules`, `DELETE /rules/{merchant}` | See and forget what Tally learned. |
 | `GET /budgets`, `PUT /budgets/{category}`, `DELETE /budgets/{category}` | Monthly limits. |
 | `GET /months/{yyyy-mm}`, `GET /months/{yyyy-mm}/insights` | Totals, per-day totals and the facts behind the insights. |

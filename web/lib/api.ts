@@ -1,5 +1,7 @@
-export type Category = "Food" | "Transport" | "Bills" | "Other";
-export const CATEGORIES: Category[] = ["Food", "Transport", "Bills", "Other"];
+export type Category = string;
+// Shown until the server's list arrives. The server's list also has the ones a user made.
+export const BUILT_IN_CATEGORIES = ["Food", "Groceries", "Transport", "Bills", "Shopping", "Health", "Entertainment", "Other"];
+export type CategoryInfo = { name: Category; custom: boolean };
 
 export type Entry = {
   id: number; day: string; raw: string; merchant: string;
@@ -76,8 +78,11 @@ export const api = {
     const rows = await call<{ category: Category; amount: number }[]>("/budgets");
     return Object.fromEntries(rows.map((r) => [r.category, r.amount]));
   },
-  setBudget: (c: Category, amount: number) => call<unknown>(`/budgets/${c}`, { method: "PUT", body: JSON.stringify({ amount }) }),
-  removeBudget: (c: Category) => call<void>(`/budgets/${c}`, { method: "DELETE" }),
+  setBudget: (c: Category, amount: number) => call<unknown>(`/budgets/${encodeURIComponent(c)}`, { method: "PUT", body: JSON.stringify({ amount }) }),
+  removeBudget: (c: Category) => call<void>(`/budgets/${encodeURIComponent(c)}`, { method: "DELETE" }),
+  categories: () => call<CategoryInfo[]>("/categories"),
+  addCategory: (name: string) => call<CategoryInfo>("/categories", post({ name })),
+  removeCategory: (name: string) => call<void>(`/categories/${encodeURIComponent(name)}`, { method: "DELETE" }),
   rules: () => call<Rule[]>("/rules"),
   removeRule: (merchant: string) => call<void>(`/rules/${encodeURIComponent(merchant)}`, { method: "DELETE" }),
 };

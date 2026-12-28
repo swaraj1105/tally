@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, CATEGORIES, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
+import { api, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
 import { addDays, dayHeading, inr, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
 
+import { useCategories } from "@/lib/categories";
 import { enqueue, flush, isOffline, newNoteId, pendingFor } from "@/lib/offline";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -20,6 +21,8 @@ export default function AddScreen({ email, today, selected, setSelected, initial
   const [editing, setEditing] = useState<{ id: number; text: string; error: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undoIds?: number[] } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const { names: CATEGORIES, add: addCategory } = useCategories();
+  const [newCat, setNewCat] = useState<{ entryId: number; text: string; error: string } | null>(null);
   const [waiting, setWaiting] = useState(() => pendingFor(email).length);
   const [offline, setOffline] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -147,6 +150,20 @@ export default function AddScreen({ email, today, selected, setSelected, initial
     }
   }
 
+  async function createAndTeach(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCat) return;
+    const entry = entries.find((x) => x.id === newCat.entryId);
+    if (!entry) return;
+    try {
+      const name = await addCategory(newCat.text);
+      setNewCat(null);
+      await teach(entry, name);
+    } catch (err) {
+      setNewCat({ ...newCat, error: err instanceof Error ? err.message : "Could not add it. Try again." });
+    }
+  }
+
   async function teach(e: Entry, category: Category) {
     setPopover(null);
     await api.setCategory(e.id, category);
@@ -160,6 +177,7 @@ export default function AddScreen({ email, today, selected, setSelected, initial
   const selTotal = dailyTotals[selected] ?? 0;
   const selTier = tier(selTotal);
   const dailyAvg = months[monthOf(today)]?.daily_avg ?? 0;
+  const picking = popover === null ? null : entries.find((x) => x.id === popover) ?? null;
   const dayEntries = entries.filter((e) => e.day === selected);
   const chips = useMemo(() => {
     // Rebuilt from the parsed entry, so a chip never carries an old date with it.
@@ -315,20 +333,42 @@ export default function AddScreen({ email, today, selected, setSelected, initial
                 <button type="button" onClick={() => remove(e.id)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
                   className="flex h-8 w-8 items-center justify-center text-[16px] leading-none text-muted">×</button>
               </div>
-              {popover === e.id && (
-                <div className="anim-in absolute right-0 top-full z-20 mt-1 grid w-[196px] grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-1.5 shadow-xl">
-                  <div className="col-span-2 px-1.5 pb-0.5 pt-0.5 text-[11px] font-semibold text-muted">Always file {e.merchant} under</div>
-                  {CATEGORIES.map((c) => (
-                    <button key={c} type="button" onClick={() => teach(e, c)}
-                      className={`rounded-xl px-2 py-2 text-left text-[12px] font-semibold ${c === e.category ? "bg-accent text-accent-ink" : "bg-muted-bg"}`}>{c}</button>
-                  ))}
-                </div>
-              )}
             </li>
             )
           ))}
         </ul>
       </section>
+
+      {picking && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" onClick={() => { setPopover(null); setNewCat(null); }}>
+          <div role="dialog" aria-label={`Category for ${picking.merchant}`} onClick={(ev) => ev.stopPropagation()}
+            className="anim-in mx-auto max-h-[80dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25" />
+            <h2 className="mb-3 text-[15px] font-bold">Always file {picking.merchant} under</h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              {CATEGORIES.map((c) => (
+                <button key={c} type="button" onClick={() => teach(picking, c)}
+                  className={`truncate rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold ${c === picking.category ? "bg-accent text-accent-ink" : "bg-muted-bg"}`}>{c}</button>
+              ))}
+            </div>
+            {newCat?.entryId === picking.id ? (
+              <form onSubmit={createAndTeach} className="mt-3 space-y-2 rounded-2xl bg-muted-bg p-3">
+                <input id="new-category" autoFocus value={newCat.text} maxLength={20} placeholder="Category name, for example Pet care" autoComplete="off"
+                  onChange={(ev) => setNewCat({ ...newCat, text: ev.target.value, error: "" })}
+                  className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-[16px] outline-none focus-visible:border-accent" />
+                {newCat.error && <p role="alert" className="text-[12.5px] font-medium text-accent">{newCat.error}</p>}
+                <div className="flex gap-2">
+                  <button type="submit" className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink">Add and use</button>
+                  <button type="button" onClick={() => setNewCat(null)} className="rounded-xl border border-line px-4 text-[13px] font-semibold">Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setNewCat({ entryId: picking.id, text: "", error: "" })}
+                className="mt-3 w-full rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold text-accent">+ New category</button>
+            )}
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div role="status" className="anim-in fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[430px] px-4">
