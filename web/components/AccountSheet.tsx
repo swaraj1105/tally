@@ -28,6 +28,19 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
     }
   }
 
+  const [del, setDel] = useState({ open: false, password: "", busy: false, msg: "" });
+
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setDel((d) => ({ ...d, busy: true, msg: "" }));
+    try {
+      await api.deleteAccount(del.password);
+      onSignOut();
+    } catch (err) {
+      setDel((d) => ({ ...d, busy: false, msg: err instanceof Error ? err.message : "Could not delete. Try again." }));
+    }
+  }
+
   const input = "w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus-visible:border-accent";
 
   return (
@@ -77,8 +90,28 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
             className="mb-2 w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Change password</button>
         )}
 
+        <a href="/api/export.csv" download
+          className="mb-2 block w-full rounded-xl border border-line py-2.5 text-center text-[13px] font-semibold">Download my data (CSV)</a>
+
         <button type="button" onClick={onSignOut}
           className="w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Sign out</button>
+
+        {del.open ? (
+          <form onSubmit={deleteAccount} className="mt-4 space-y-2.5 rounded-2xl border border-accent p-3">
+            <p className="text-[12.5px] leading-snug">This deletes your account, every entry and everything Tally learned. It cannot be undone. Download your data first if you want a copy.</p>
+            <label className="block text-[12px] font-semibold text-muted">Your password
+              <input id="delete-password" type="password" required autoComplete="current-password" value={del.password}
+                onChange={(e) => setDel({ ...del, password: e.target.value })} className={`${input} mt-1 font-normal text-ink`} /></label>
+            {del.msg && <p role="alert" className="text-[12.5px] font-medium text-accent">{del.msg}</p>}
+            <div className="flex gap-2">
+              <button type="submit" disabled={del.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60">{del.busy ? "Deleting…" : "Delete everything"}</button>
+              <button type="button" onClick={() => setDel({ open: false, password: "", busy: false, msg: "" })} className="rounded-xl border border-line px-4 text-[13px] font-semibold">Cancel</button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setDel({ ...del, open: true })}
+            className="mt-4 w-full py-2 text-[12.5px] font-semibold text-accent underline underline-offset-4">Delete my account</button>
+        )}
       </div>
     </div>
   );

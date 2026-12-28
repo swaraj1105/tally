@@ -45,6 +45,10 @@ uvicorn --factory tally.app:create_app --reload
 | `DELETE /entries/{id}` | Removes an entry. |
 | `GET /rules`, `DELETE /rules/{merchant}` | The merchants this user has taught Tally. |
 | `POST /parse` | Same body as `POST /entries`. Shows how a note would be read, saves nothing. |
+| `PUT /entries/{id}` | Edit an entry by sending a new note. It keeps its day unless the note names one. |
+| `GET /export.csv` | Every entry as a spreadsheet file. |
+| `GET /budgets`, `PUT /budgets/{category}`, `DELETE /budgets/{category}` | Monthly limits per category. |
+| `POST /auth/delete` | Body `password`. Deletes the account and all its data. |
 | `GET /months/2026-12/insights` | Biggest category (and change on last month), top merchant, heaviest day, no-spend days. |
 | `GET /months/2026-12` | Total, daily average, category totals and per-day totals. |
 

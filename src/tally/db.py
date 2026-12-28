@@ -48,6 +48,17 @@ class Rule(Base):
     category: Mapped[str] = mapped_column(String(20))
 
 
+class Budget(Base):
+    """A monthly limit, in rupees, for one category."""
+
+    __tablename__ = "budgets"
+    __table_args__ = (UniqueConstraint("user_id", "category"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[int] = mapped_column(Integer)
+
+
 def make_engine(url: str) -> Engine:
     # Hosts hand out "postgres://" or "postgresql://"; SQLAlchemy needs to be told which driver.
     for prefix in ("postgres://", "postgresql://"):
