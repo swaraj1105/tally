@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, CATEGORIES, type Category, type Entry, type Month } from "@/lib/api";
+import { api, CATEGORIES, type Budgets, type Category, type Entry, type Month } from "@/lib/api";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierBounds, tierFn, TIER_WORDS } from "@/lib/format";
+import BudgetsSheet from "./BudgetsSheet";
 import MonthHeader from "./MonthHeader";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -18,12 +19,14 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [filter, setFilter] = useState<Category | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [failed, setFailed] = useState(false);
+  const [budgets, setBudgets] = useState<Budgets>({});
+  const [budgetSheet, setBudgetSheet] = useState(false);
 
   useEffect(() => {
     let stale = false;
     setData(null); setFailed(false); setFilter(null); setShown(PAGE);
-    Promise.all([api.month(month, today), api.entries(`month=${month}`)])
-      .then(([m, e]) => { if (!stale) { setData(m); setEntries(e); } })
+    Promise.all([api.month(month, today), api.entries(`month=${month}`), api.budgets()])
+      .then(([m, e, b]) => { if (!stale) { setData(m); setEntries(e); setBudgets(b); } })
       .catch(() => { if (!stale) setFailed(true); });
     return () => { stale = true; };
   }, [month, today]);
@@ -113,21 +116,32 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
               <section>
                 <div className="mb-2 flex items-center justify-between px-0.5">
                   <h2 className="text-[12px] font-semibold text-muted">Categories</h2>
-                  {filter && <button type="button" onClick={() => { setFilter(null); setShown(PAGE); }} className="text-[12px] font-semibold text-accent underline">Clear filter</button>}
+                  <div className="flex items-center gap-3">
+                    {filter && <button type="button" onClick={() => { setFilter(null); setShown(PAGE); }} className="text-[12px] font-semibold text-accent underline">Clear filter</button>}
+                    <button type="button" onClick={() => setBudgetSheet(true)} className="text-[12px] font-semibold underline underline-offset-2">Budgets</button>
+                  </div>
                 </div>
                 <div className="space-y-2.5 border border-line bg-card p-3" style={{ borderRadius: "var(--radius-card)" }}>
                   {CATEGORIES.map((c) => {
                     const v = data.category_totals[c] ?? 0;
                     const pct = total ? Math.round((v * 100) / total) : 0;
+                    const limit = budgets[c];
+                    const used = limit ? Math.round((v * 100) / limit) : 0;
+                    const hot = !!limit && used >= 80;
                     const on = filter === c;
                     return (
                       <button key={c} type="button" aria-pressed={on} onClick={() => { setFilter(on ? null : c); setShown(PAGE); }} className="block w-full text-left">
                         <div className="mb-1 flex justify-between text-[12px]">
-                          <span className={`font-semibold ${on ? "text-accent" : ""}`}>{c} <span className="tnum ml-1 font-normal text-muted">{pct}%</span></span>
+                          <span className={`font-semibold ${on ? "text-accent" : ""}`}>{c}{" "}
+                            <span className={`tnum ml-1 font-normal ${hot ? "font-semibold text-accent" : "text-muted"}`}>
+                              {limit ? (v > limit ? `over by ${inr(v - limit)}` : `${used}% of ${inr(limit)}`) : `${pct}%`}
+                            </span>
+                          </span>
                           <span className="tnum font-bold">{inr(v)}</span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-muted-bg">
-                          <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${pct}%`, background: on ? "var(--accent)" : "var(--h3)" }} />
+                          <div className="h-full rounded-full transition-[width] duration-300"
+                            style={{ width: `${limit ? Math.min(100, used) : pct}%`, background: on || hot ? "var(--accent)" : "var(--h3)" }} />
                         </div>
                       </button>
                     );
@@ -166,6 +180,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
           )}
         </div>
       )}
+      {budgetSheet && <BudgetsSheet budgets={budgets} onClose={() => setBudgetSheet(false)} onSaved={setBudgets} />}
     </main>
   );
 }

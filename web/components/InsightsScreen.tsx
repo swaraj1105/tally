@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type Insights, type Month } from "@/lib/api";
-import { dayHeading, fromIso, inr, monthLabel, monthOf, tierFn } from "@/lib/format";
+import { api, CATEGORIES, type Budgets, type Insights, type Month } from "@/lib/api";
+import { daysInMonth, fromIso, inr, monthLabel, monthOf, tierFn } from "@/lib/format";
 import MonthHeader from "./MonthHeader";
 
 const TIER_NAMES = ["no spend", "quiet", "light", "middling", "heavy"];
@@ -14,12 +14,13 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
   const [ins, setIns] = useState<Insights | null>(null);
   const [data, setData] = useState<Month | null>(null);
   const [failed, setFailed] = useState(false);
+  const [budgets, setBudgets] = useState<Budgets>({});
 
   useEffect(() => {
     let stale = false;
     setIns(null); setData(null); setFailed(false);
-    Promise.all([api.insights(month, today), api.month(month, today)])
-      .then(([i, m]) => { if (!stale) { setIns(i); setData(m); } })
+    Promise.all([api.insights(month, today), api.month(month, today), api.budgets()])
+      .then(([i, m, b]) => { if (!stale) { setIns(i); setData(m); setBudgets(b); } })
       .catch(() => { if (!stale) setFailed(true); });
     return () => { stale = true; };
   }, [month, today]);
@@ -34,6 +35,17 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
       counts[tier(data.daily_totals[`${month}-${String(d).padStart(2, "0")}`] ?? 0)]++;
     }
   }
+
+  // Budget warnings only make sense while the month is still running.
+  const daysLeft = daysInMonth(month) - Number(today.slice(8));
+  const budgetLines = !ready || month !== monthOf(today) ? [] : CATEGORIES.flatMap((c) => {
+    const limit = budgets[c];
+    const spent = data?.category_totals[c] ?? 0;
+    if (!limit || spent * 100 < limit * 80) return [];
+    if (spent > limit) return [`${c} is over its ${inr(limit)} budget by ${inr(spent - limit)}.`];
+    const left = daysLeft === 0 ? "on the last day" : `with ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`;
+    return [`${c} is at ${Math.round((spent * 100) / limit)}% of its ${inr(limit)} budget, ${left}.`];
+  });
 
   const cat = ready ? ins?.top_category : null;
   const dayName = (iso: string) => fromIso(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
@@ -61,6 +73,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
                 {" "}(<span className="tnum">{inr(cat.previous_amount)}</span> then).
               </p>
             )}
+            {budgetLines.map((l) => <p key={l} className="font-semibold text-accent">{l}</p>)}
             <p><strong>{ins.top_merchant.name}</strong> leads your merchants: <strong>{ins.top_merchant.count} {ins.top_merchant.count === 1 ? "entry" : "entries"}</strong> adding up to <strong className="tnum">{inr(ins.top_merchant.amount)}</strong>.</p>
             <p>
               <strong>{dayName(ins.heaviest_day.day)}</strong> was your heaviest day at <strong className="tnum">{inr(ins.heaviest_day.amount)}</strong>

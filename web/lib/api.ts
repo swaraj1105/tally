@@ -19,6 +19,7 @@ export type Insights = {
   top_merchant: { name: string; count: number; amount: number } | null;
   heaviest_day: { day: string; amount: number } | null;
 };
+export type Budgets = Partial<Record<Category, number>>;
 export type Rule = { merchant: string; category: Category };
 
 export class ApiError extends Error {
@@ -62,6 +63,12 @@ export const api = {
   setCategory: (id: number, category: Category) => call<Entry>(`/entries/${id}`, { method: "PATCH", body: JSON.stringify({ category }) }),
   month: (month: string, today: string) => call<Month>(`/months/${month}?today=${today}`),
   insights: (month: string, today: string) => call<Insights>(`/months/${month}/insights?today=${today}`),
+  budgets: async (): Promise<Budgets> => {
+    const rows = await call<{ category: Category; amount: number }[]>("/budgets");
+    return Object.fromEntries(rows.map((r) => [r.category, r.amount]));
+  },
+  setBudget: (c: Category, amount: number) => call<unknown>(`/budgets/${c}`, { method: "PUT", body: JSON.stringify({ amount }) }),
+  removeBudget: (c: Category) => call<void>(`/budgets/${c}`, { method: "DELETE" }),
   rules: () => call<Rule[]>("/rules"),
   removeRule: (merchant: string) => call<void>(`/rules/${encodeURIComponent(merchant)}`, { method: "DELETE" }),
 };

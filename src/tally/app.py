@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from .db import Base, Entry, Rule, User, make_engine
+from .db import Base, Budget, Entry, Rule, User, make_engine
 from .dictionary import CATEGORIES
 from .parser import parse_note
 from .ratelimit import RateLimiter
@@ -84,6 +84,16 @@ class CategoryIn(BaseModel):
 class RuleOut(BaseModel):
     merchant: str
     category: str
+    model_config = {"from_attributes": True}
+
+
+class BudgetIn(BaseModel):
+    amount: int = Field(ge=1, le=10_000_000)
+
+
+class BudgetOut(BaseModel):
+    category: str
+    amount: int
     model_config = {"from_attributes": True}
 
 
@@ -254,6 +264,7 @@ def create_app(
             raise HTTPException(status.HTTP_403_FORBIDDEN, "That password is wrong.")
         db.execute(delete(Entry).where(Entry.user_id == user.id))
         db.execute(delete(Rule).where(Rule.user_id == user.id))
+        db.execute(delete(Budget).where(Budget.user_id == user.id))
         db.delete(user)
         db.commit()
         response.delete_cookie(COOKIE, path="/")
@@ -380,6 +391,32 @@ def create_app(
         if rule is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Rule not found.")
         db.delete(rule)
+        db.commit()
+        return Response(status_code=204)
+
+    # ----- budgets -----
+    @app.get("/budgets", response_model=list[BudgetOut])
+    def list_budgets(db: DB, user: Me):
+        rows = db.scalars(select(Budget).where(Budget.user_id == user.id)).all()
+        return sorted(rows, key=lambda b: CATEGORIES.index(b.category))
+
+    @app.put("/budgets/{category}", response_model=BudgetOut)
+    def set_budget(category: Category, body: BudgetIn, db: DB, user: Me):
+        row = db.scalar(select(Budget).where(Budget.user_id == user.id, Budget.category == category))
+        if row:
+            row.amount = body.amount
+        else:
+            row = Budget(user_id=user.id, category=category, amount=body.amount)
+            db.add(row)
+        db.commit()
+        return row
+
+    @app.delete("/budgets/{category}", status_code=204)
+    def delete_budget(category: Category, db: DB, user: Me):
+        row = db.scalar(select(Budget).where(Budget.user_id == user.id, Budget.category == category))
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No budget set for that category.")
+        db.delete(row)
         db.commit()
         return Response(status_code=204)
 
