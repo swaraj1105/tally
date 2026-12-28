@@ -38,6 +38,7 @@ uvicorn --factory tally.app:create_app --reload
 | --- | --- |
 | `POST /auth/register`, `POST /auth/login` | Returns a token. Send it as `Authorization: Bearer <token>`. |
 | `GET /me` | The signed-in user. |
+| `POST /auth/password` | Body `current_password`, `new_password`. Signs out every other device. |
 | `POST /entries` | Body `{"note": "swiggy 486 dinner"}`, optional `day` and `today`. Parses and saves. |
 | `GET /entries` | Filters: `month=2026-12`, `day=`, `category=`. |
 | `PATCH /entries/{id}` | Body `{"category": "Food"}`. Re-labels every entry from that merchant and remembers the rule. |

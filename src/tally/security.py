@@ -34,14 +34,19 @@ def verify_password(password: str, stored: str) -> bool:
 DUMMY_HASH = hash_password(secrets.token_hex(8))
 
 
-def make_token(user_id: int, secret: str, days: int = 7) -> str:
+def session_version(password_hash: str, secret: str) -> str:
+    """Changes whenever the password changes, which ends every older session."""
+    return hmac.new(secret.encode(), password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def make_token(user_id: int, secret: str, days: int = 7, version: str = "") -> str:
     exp = datetime.now(timezone.utc) + timedelta(days=days)
-    return jwt.encode({"sub": str(user_id), "exp": exp}, secret, algorithm="HS256")
+    return jwt.encode({"sub": str(user_id), "pv": version, "exp": exp}, secret, algorithm="HS256")
 
 
-def read_token(token: str, secret: str) -> int | None:
+def read_token(token: str, secret: str) -> tuple[int, str] | None:
     try:
         data = jwt.decode(token, secret, algorithms=["HS256"])
-        return int(data["sub"])
+        return int(data["sub"]), str(data.get("pv", ""))
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

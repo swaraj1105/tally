@@ -49,6 +49,8 @@ const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 export const api = {
   register: (email: string, password: string) => call<unknown>("/auth/register", post({ email, password }), false),
   login: (email: string, password: string) => call<unknown>("/auth/login", post({ email, password }), false),
+  changePassword: (current_password: string, new_password: string) =>
+    call<unknown>("/auth/password", post({ current_password, new_password })),
   logout: () => call<void>("/auth/logout", { method: "POST" }, false),
   me: () => call<{ id: number; email: string }>("/me"),
   parse: (note: string, day: string, today: string) => call<Parsed | null>("/parse", post({ note, day, today })),

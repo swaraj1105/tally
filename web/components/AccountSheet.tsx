@@ -7,6 +7,8 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
 }) {
   const [rules, setRules] = useState<Rule[] | null>(null);
+  const [pw, setPw] = useState<{ open: boolean; current: string; next: string; busy: boolean; msg: string; ok: boolean }>(
+    { open: false, current: "", next: "", busy: false, msg: "", ok: false });
 
   useEffect(() => { api.rules().then(setRules).catch(() => setRules([])); }, []);
 
@@ -15,10 +17,23 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
     setRules((r) => (r ?? []).filter((x) => x.merchant !== merchant));
   }
 
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPw((p) => ({ ...p, busy: true, msg: "" }));
+    try {
+      await api.changePassword(pw.current, pw.next);
+      setPw({ open: false, current: "", next: "", busy: false, msg: "Password changed. Other devices were signed out.", ok: true });
+    } catch (err) {
+      setPw((p) => ({ ...p, busy: false, ok: false, msg: err instanceof Error ? err.message : "Could not change it. Try again." }));
+    }
+  }
+
+  const input = "w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus-visible:border-accent";
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" onClick={onClose}>
       <div role="dialog" aria-label="Account" onClick={(e) => e.stopPropagation()}
-        className="anim-in mx-auto w-full max-w-[430px] rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+        className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -40,6 +55,27 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
             </div>
           ))}
         </div>
+
+        {pw.msg && !pw.open && <p role="status" className="mb-3 text-center text-[12.5px] font-medium text-muted">{pw.msg}</p>}
+        {pw.open ? (
+          <form onSubmit={changePassword} className="mb-3 space-y-2.5 rounded-2xl bg-muted-bg p-3">
+            <label className="block text-[12px] font-semibold text-muted">Current password
+              <input id="current-password" type="password" required autoComplete="current-password" value={pw.current}
+                onChange={(e) => setPw({ ...pw, current: e.target.value })} className={`${input} mt-1 font-normal text-ink`} /></label>
+            <label className="block text-[12px] font-semibold text-muted">New password
+              <input id="new-password" type="password" required minLength={8} autoComplete="new-password" value={pw.next}
+                onChange={(e) => setPw({ ...pw, next: e.target.value })} className={`${input} mt-1 font-normal text-ink`} />
+              <span className="mt-1 block font-normal">At least 8 characters.</span></label>
+            {pw.msg && <p role="alert" className="text-[12.5px] font-medium text-accent">{pw.msg}</p>}
+            <div className="flex gap-2">
+              <button type="submit" disabled={pw.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60">{pw.busy ? "Saving…" : "Save password"}</button>
+              <button type="button" onClick={() => setPw({ open: false, current: "", next: "", busy: false, msg: "", ok: false })} className="rounded-xl border border-line px-4 text-[13px] font-semibold">Cancel</button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setPw({ ...pw, open: true, msg: "" })}
+            className="mb-2 w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Change password</button>
+        )}
 
         <button type="button" onClick={onSignOut}
           className="w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Sign out</button>
