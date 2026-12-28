@@ -11,9 +11,10 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Respo
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from .db import Base, Budget, Entry, Rule, User, make_engine
+from .db import Budget, Entry, Rule, User, init_db, make_engine
 from .dictionary import CATEGORIES
 from .parser import parse_many, parse_note
 from .ratelimit import RateLimiter
@@ -55,6 +56,7 @@ class NoteIn(BaseModel):
     note: str = Field(min_length=1, max_length=500)
     day: date | None = None    # the day selected in the app; used when the note names no date
     today: date | None = None  # the client's today, so "yesterday" is right in every timezone
+    client_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")  # one per typed note; makes a resend safe
 
 
 class ParseOut(BaseModel):
@@ -151,7 +153,7 @@ def create_app(
         raise RuntimeError("Set TALLY_SECRET to a random string of at least 32 characters.")
 
     engine = make_engine(database_url)
-    Base.metadata.create_all(engine)
+    init_db(engine)
     SessionLocal = sessionmaker(engine, expire_on_commit=False)
     bearer = HTTPBearer(auto_error=False)
     app = FastAPI(title="Tally")
@@ -315,7 +317,21 @@ def create_app(
 
     @app.post("/entries/items", response_model=list[EntryOut], status_code=201)
     def add_entries(body: NoteIn, db: DB, user: Me):
-        """Save every expense in the note, or none of them."""
+        """Save every expense in the note, or none of them.
+
+        With a client_id, sending the same note again returns what was saved the first time.
+        """
+        def saved_before() -> list[Entry]:
+            if not body.client_id:
+                return []
+            return list(db.scalars(
+                select(Entry)
+                .where(Entry.user_id == user.id, Entry.client_id.like(f"{body.client_id}:%"))
+                .order_by(Entry.id)
+            ))
+
+        if existing := saved_before():
+            return existing
         items = parse_many(
             body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
         )
@@ -325,11 +341,18 @@ def create_app(
             Entry(
                 user_id=user.id, day=p.day, raw=p.raw, merchant=p.merchant,
                 amount=p.amount, category=p.category, note=p.note,
+                client_id=f"{body.client_id}:{i}" if body.client_id else None,
             )
-            for p in items
+            for i, p in enumerate(items)
         ]
         db.add_all(rows)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:  # the same note arrived twice at once; the other request won
+            db.rollback()
+            if existing := saved_before():
+                return existing
+            raise
         return rows
 
     @app.get("/entries", response_model=list[EntryOut])

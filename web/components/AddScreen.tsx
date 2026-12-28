@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, CATEGORIES, type Category, type Entry, type Month, type Parsed } from "@/lib/api";
 import { addDays, dayHeading, inr, monthOf, relativeLabel, relativeShort, tierFn, TIER_WORDS, weekOf } from "@/lib/format";
 
-import { enqueue, flush, isOffline, pendingFor } from "@/lib/offline";
+import { enqueue, flush, isOffline, newNoteId, pendingFor } from "@/lib/offline";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -62,12 +62,13 @@ export default function AddScreen({ email, today, selected, setSelected, initial
     if (!note.trim()) { setHint('Type what you spent, for example "chai 20".'); return; }
     setHint("");
     let added: Entry[];
+    const key = newNoteId();
     try {
-      added = await api.add(note, selected, today);
+      added = await api.add(note, selected, today, key);
     } catch (err) {
       if (isOffline(err)) {
         if (!/\d/.test(note)) { setHint('Add an amount, for example "chai 20".'); return; }
-        enqueue({ email, note, day: selected, today });
+        enqueue({ key, email, note, day: selected, today });
         setWaiting(pendingFor(email).length);
         setText("");
         setPreview([]);
