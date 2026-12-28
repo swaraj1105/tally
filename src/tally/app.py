@@ -231,6 +231,10 @@ def create_app(
                 return c
         raise HTTPException(422, "There is no category with that name.")
 
+    def note_context(db: Session, user: User) -> dict:
+        """What the parser needs to know about this user: merchants they taught and their categories."""
+        return {"learned": rules_for(db, user), "categories": categories_for(db, user)}
+
     def own_entry(db: Session, user: User, entry_id: int) -> Entry:
         entry = db.get(Entry, entry_id)
         if entry is None or entry.user_id != user.id:
@@ -312,7 +316,7 @@ def create_app(
     @app.post("/entries", response_model=EntryOut, status_code=201)
     def add_entry(body: NoteIn, db: DB, user: Me):
         parsed = parse_note(
-            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+            body.note, today=body.today, default_day=body.day, **note_context(db, user)
         )
         if parsed is None:
             raise HTTPException(
@@ -330,7 +334,7 @@ def create_app(
     def preview(body: NoteIn, db: DB, user: Me):
         """Show how a note would be read, without saving it. Null when there is no amount yet."""
         parsed = parse_note(
-            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+            body.note, today=body.today, default_day=body.day, **note_context(db, user)
         )
         return None if parsed is None else ParseOut(**{k: getattr(parsed, k) for k in ParseOut.model_fields})
 
@@ -338,7 +342,7 @@ def create_app(
     def preview_items(body: NoteIn, db: DB, user: Me):
         """Like /parse, but a note such as "chai 20, samosa 30" gives one item per expense."""
         items = parse_many(
-            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+            body.note, today=body.today, default_day=body.day, **note_context(db, user)
         )
         return [ParseOut(**{k: getattr(p, k) for k in ParseOut.model_fields}) for p in items]
 
@@ -360,7 +364,7 @@ def create_app(
         if existing := saved_before():
             return existing
         items = parse_many(
-            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+            body.note, today=body.today, default_day=body.day, **note_context(db, user)
         )
         if not items:
             raise HTTPException(422, 'Add an amount, for example "chai 20".')
@@ -411,7 +415,7 @@ def create_app(
         """Replace an entry by re-reading a new note. The entry keeps its day unless the note names one."""
         entry = own_entry(db, user, entry_id)
         parsed = parse_note(
-            body.note, today=body.today, default_day=entry.day, learned=rules_for(db, user)
+            body.note, today=body.today, default_day=entry.day, **note_context(db, user)
         )
         if parsed is None:
             raise HTTPException(422, 'Add an amount, for example "chai 20".')

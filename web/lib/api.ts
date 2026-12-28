@@ -9,7 +9,7 @@ export type Entry = {
 };
 export type Parsed = {
   amount: number; day: string; merchant: string;
-  category: Category; note: string; confidence: "learned" | "dict" | "fallback";
+  category: Category; note: string; confidence: "named" | "learned" | "dict" | "fallback";
 };
 export type Month = {
   month: string; total: number; daily_avg: number; days_counted: number; entry_count: number;

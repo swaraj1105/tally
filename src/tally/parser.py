@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar
 import re
 from dataclasses import dataclass
+from collections.abc import Sequence
 from datetime import date, timedelta
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -50,7 +51,7 @@ class Parsed:
     merchant: str
     category: str
     note: str
-    confidence: str  # "learned" | "dict" | "fallback"
+    confidence: str  # "named" (the note said it) | "learned" | "dict" | "fallback"
 
 
 def _clamp_day(year: int, month: int, day: int) -> date | None:
@@ -111,12 +112,33 @@ def _lookup(word: str, learned: dict[str, str]) -> tuple[str, str] | None:
     return None
 
 
+def _words(text: str) -> list[str]:
+    return [t for t in re.sub(r"[^\w\s&'-]", " ", text).lower().split() if t not in STOPWORDS]
+
+
+def _find_named(tokens: list[str], categories: Sequence[str]) -> tuple[str, int, int] | None:
+    """A category's own name written in the note: (name, first token, token count). Longest name wins."""
+    lowered = [t.lower() for t in tokens]
+    best: tuple[str, int, int] | None = None
+    for name in categories:
+        words = _words(name)
+        n = len(words)
+        if not n or (best and n <= best[2]):
+            continue
+        for i in range(len(lowered) - n + 1):
+            if lowered[i : i + n] == words:
+                best = (name, i, n)
+                break
+    return best
+
+
 def parse_note(
     raw: str,
     *,
     today: date | None = None,
     default_day: date | None = None,
     learned: dict[str, str] | None = None,
+    categories: Sequence[str] | None = None,
 ) -> Parsed | None:
     """Parse a note. Returns None when no positive amount is found.
 
@@ -140,6 +162,11 @@ def parse_note(
         if t.lower() not in STOPWORDS
     ]
 
+    # A category named in the note ("kibble 600 pet care") wins over any guess.
+    named = _find_named(tokens, categories or ())
+    if named:
+        tokens = tokens[: named[1]] + tokens[named[1] + named[2] :]
+
     # Merchant: a brand or learned word first, then any keyword, then the first word.
     def is_brand(t: str) -> bool:
         return t.lower() in learned or t.lower() in BRANDS
@@ -148,14 +175,17 @@ def parse_note(
         (i for i, t in enumerate(tokens) if is_brand(t)),
         next((i for i, t in enumerate(tokens) if _lookup(t, learned)), 0),
     )
-    merchant_raw = tokens[merchant_idx] if tokens else "Expense"
+    merchant_raw = tokens[merchant_idx] if tokens else (named[0] if named else "Expense")
     merchant = merchant_raw[:1].upper() + merchant_raw[1:].lower()
     note = " ".join(t for i, t in enumerate(tokens) if i != merchant_idx)
 
-    hit = _lookup(merchant, learned)
-    if hit is None:
-        hit = next((h for t in tokens if (h := _lookup(t, learned))), None)
-    category, confidence = hit if hit else ("Other", "fallback")
+    if named:
+        category, confidence = named[0], "named"
+    else:
+        hit = _lookup(merchant, learned)
+        if hit is None:
+            hit = next((h for t in tokens if (h := _lookup(t, learned))), None)
+        category, confidence = hit if hit else ("Other", "fallback")
 
     return Parsed(text, amount, day, merchant, category, note, confidence)
 
@@ -185,6 +215,7 @@ def parse_many(
     today: date | None = None,
     default_day: date | None = None,
     learned: dict[str, str] | None = None,
+    categories: Sequence[str] | None = None,
 ) -> list[Parsed]:
     """Parse a note that may hold several expenses ("chai 20, samosa 30 yesterday").
 
@@ -197,7 +228,9 @@ def parse_many(
         return []
 
     def one(seg: str, day: date | None = None) -> Parsed | None:
-        return parse_note(seg, today=today, default_day=day or default_day, learned=learned)
+        return parse_note(
+            seg, today=today, default_day=day or default_day, learned=learned, categories=categories
+        )
 
     pieces = [p.strip() for p in _RE_SPLIT.split(text) if p and p.strip()]
     segments: list[str] = []
