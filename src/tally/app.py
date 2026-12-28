@@ -168,6 +168,7 @@ def create_app(
     SessionLocal = sessionmaker(engine, expire_on_commit=False)
     bearer = HTTPBearer(auto_error=False)
     app = FastAPI(title="Tally")
+    app.state.engine = engine  # so tests can close its connections
     failed_logins = RateLimiter(login_failures, login_window)
     signups = RateLimiter(signups_per_hour, 3600)
 

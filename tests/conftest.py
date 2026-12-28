@@ -14,8 +14,12 @@ def client():
     # Set TALLY_TEST_DATABASE_URL to run the whole suite against Postgres.
     url = os.environ.get("TALLY_TEST_DATABASE_URL", "sqlite://")
     if not url.startswith("sqlite"):
-        Base.metadata.drop_all(make_engine(url))
-    return TestClient(create_app(url, SECRET))
+        cleaner = make_engine(url)
+        Base.metadata.drop_all(cleaner)
+        cleaner.dispose()
+    app = create_app(url, SECRET)
+    yield TestClient(app)
+    app.state.engine.dispose()  # otherwise a Postgres run runs out of connections
 
 
 @pytest.fixture
