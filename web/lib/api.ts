@@ -29,6 +29,13 @@ export class ApiError extends Error {
 let onUnauthorized: () => void = () => {};
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 
+// The API sends a list of field errors for malformed input; say something that fits the form.
+function invalidInputMessage(path: string) {
+  if (path === "/auth/login" || path === "/auth/register") return "Check the email and use a password of at least 8 characters.";
+  if (path === "/auth/password") return "Use a new password of at least 8 characters.";
+  return 'Type what you spent, for example "chai 20".';
+}
+
 async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
   // The session lives in an HttpOnly cookie the browser sends by itself.
   const res = await fetch(`/api${path}`, { ...init, headers: { "content-type": "application/json" } });
@@ -38,7 +45,7 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
     try {
       const body = await res.json();
       if (typeof body.detail === "string") msg = body.detail;
-      else if (Array.isArray(body.detail)) msg = "Check the email and use a password of at least 8 characters.";
+      else if (Array.isArray(body.detail)) msg = invalidInputMessage(path);
     } catch {}
     throw new ApiError(res.status, msg);
   }
