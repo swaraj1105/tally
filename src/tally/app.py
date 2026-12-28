@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .db import Base, Budget, Entry, Rule, User, make_engine
 from .dictionary import CATEGORIES
-from .parser import parse_note
+from .parser import parse_many, parse_note
 from .ratelimit import RateLimiter
 from .security import (
     DUMMY_HASH, hash_password, make_token, read_token, session_version, verify_password,
@@ -304,6 +304,33 @@ def create_app(
             body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
         )
         return None if parsed is None else ParseOut(**{k: getattr(parsed, k) for k in ParseOut.model_fields})
+
+    @app.post("/parse/items", response_model=list[ParseOut])
+    def preview_items(body: NoteIn, db: DB, user: Me):
+        """Like /parse, but a note such as "chai 20, samosa 30" gives one item per expense."""
+        items = parse_many(
+            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+        )
+        return [ParseOut(**{k: getattr(p, k) for k in ParseOut.model_fields}) for p in items]
+
+    @app.post("/entries/items", response_model=list[EntryOut], status_code=201)
+    def add_entries(body: NoteIn, db: DB, user: Me):
+        """Save every expense in the note, or none of them."""
+        items = parse_many(
+            body.note, today=body.today, default_day=body.day, learned=rules_for(db, user)
+        )
+        if not items:
+            raise HTTPException(422, 'Add an amount, for example "chai 20".')
+        rows = [
+            Entry(
+                user_id=user.id, day=p.day, raw=p.raw, merchant=p.merchant,
+                amount=p.amount, category=p.category, note=p.note,
+            )
+            for p in items
+        ]
+        db.add_all(rows)
+        db.commit()
+        return rows
 
     @app.get("/entries", response_model=list[EntryOut])
     def list_entries(

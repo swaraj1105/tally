@@ -10,13 +10,13 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   today: string; selected: string; setSelected: (d: string) => void; initials: string; onAccount: () => void;
 }) {
   const [text, setText] = useState("");
-  const [preview, setPreview] = useState<Parsed | null>(null);
+  const [preview, setPreview] = useState<Parsed[]>([]);
   const [hint, setHint] = useState("");
   const [months, setMonths] = useState<Record<string, Month>>({});
   const [entries, setEntries] = useState<Entry[]>([]);
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<{ id: number; text: string; error: string } | null>(null);
-  const [toast, setToast] = useState<{ text: string; undoId?: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undoIds?: number[] } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -40,7 +40,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
 
   // Live "Reads as…" line, from the server's parser so the app and API always agree.
   useEffect(() => {
-    if (!text.trim()) { setPreview(null); return; }
+    if (!text.trim()) { setPreview([]); return; }
     let stale = false;
     const t = setTimeout(() => {
       api.parse(text, selected, today).then((p) => { if (!stale) setPreview(p); }).catch(() => {});
@@ -48,7 +48,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     return () => { stale = true; clearTimeout(t); };
   }, [text, selected, today]);
 
-  function showToast(t: { text: string; undoId?: number }) {
+  function showToast(t: { text: string; undoIds?: number[] }) {
     setToast(t);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 6000);
@@ -58,20 +58,25 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     if (!note.trim()) { setHint('Type what you spent, for example "chai 20".'); return; }
     setHint("");
     try {
-      const e = await api.add(note, selected, today);
+      const added = await api.add(note, selected, today);
+      const first = added[0];
       setText("");
-      setPreview(null);
-      setSelected(e.day > today ? selected : e.day);
+      setPreview([]);
+      setSelected(first.day > today ? selected : first.day);
       await refresh();
-      showToast({ text: `Logged ${inr(e.amount)} · ${e.category}`, undoId: e.id });
+      const total = added.reduce((n, e) => n + e.amount, 0);
+      showToast({
+        text: added.length === 1 ? `Logged ${inr(first.amount)} · ${first.category}` : `Logged ${added.length} items · ${inr(total)}`,
+        undoIds: added.map((e) => e.id),
+      });
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not save. Try again.");
     }
   }
 
   async function undo() {
-    if (!toast?.undoId) return;
-    await api.remove(toast.undoId);
+    if (!toast?.undoIds) return;
+    await Promise.all(toast.undoIds.map((id) => api.remove(id)));
     setToast(null);
     await refresh();
   }
@@ -186,16 +191,25 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
       </form>
 
       <div className="mt-1.5 flex min-h-[22px] items-center gap-1.5 px-1 text-[12px] text-muted" aria-live="polite">
-        {hint ? <span className="font-medium text-accent">{hint}</span> : preview ? (
+        {hint ? <span className="font-medium text-accent">{hint}</span> : preview.length > 0 ? (
           <>
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: preview.confidence === "learned" ? "var(--accent)" : "var(--muted)" }} />
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: preview.every((p) => p.confidence === "learned") ? "var(--accent)" : "var(--muted)" }} />
             <span>
-              Reads as <strong className="tnum text-ink">{inr(preview.amount)}</strong> ·{" "}
-              <strong className="text-accent">{preview.category}</strong> · {relativeLabel(preview.day, today)}
-              {preview.confidence === "learned" ? " (learned)" : ""}
+              {preview.length === 1 ? (
+                <>
+                  Reads as <strong className="tnum text-ink">{inr(preview[0].amount)}</strong> ·{" "}
+                  <strong className="text-accent">{preview[0].category}</strong> · {relativeLabel(preview[0].day, today)}
+                  {preview[0].confidence === "learned" ? " (learned)" : ""}
+                </>
+              ) : (
+                <>
+                  Reads as <strong className="text-ink">{preview.length} items</strong> ·{" "}
+                  <strong className="tnum text-ink">{inr(preview.reduce((n, p) => n + p.amount, 0))}</strong> total
+                </>
+              )}
             </span>
           </>
-        ) : <span>Try: swiggy 486 dinner · uber 312 yesterday</span>}
+        ) : <span>Try: swiggy 486 dinner · chai 20, samosa 30</span>}
       </div>
 
       {chips.length > 0 && (
@@ -269,7 +283,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
         <div role="status" className="anim-in fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[430px] px-4">
           <div className="flex w-full items-center justify-between rounded-2xl bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-bg">
             <span>{toast.text}</span>
-            {toast.undoId && <button type="button" onClick={undo} className="font-bold underline">Undo</button>}
+            {toast.undoIds && <button type="button" onClick={undo} className="font-bold underline">Undo</button>}
           </div>
         </div>
       )}
