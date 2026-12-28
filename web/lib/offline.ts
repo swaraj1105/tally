@@ -4,6 +4,7 @@ import { api, ApiError } from "./api";
 const QUEUE_KEY = "tally_queue";
 const USER_KEY = "tally_user";
 
+// key is the note's client_id: the same one is sent every time this note is tried.
 export type Queued = { key: string; email: string; note: string; day: string; today: string };
 
 function read(): Queued[] {
@@ -18,8 +19,14 @@ export const isOffline = (err: unknown) => !(err instanceof ApiError);
 
 export const pendingFor = (email: string) => read().filter((q) => q.email === email);
 
-export function enqueue(item: Omit<Queued, "key">) {
-  write([...read(), { ...item, key: `${Date.now()}-${Math.random().toString(36).slice(2)}` }]);
+export function newNoteId(): string {
+  try { return crypto.randomUUID(); } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+export function enqueue(item: Queued) {
+  write([...read(), item]);
 }
 
 export function rememberUser(email: string | null) {
@@ -39,7 +46,7 @@ export async function flush(email: string): Promise<{ synced: number; dropped: n
   try {
     for (const item of pendingFor(email)) {
       try {
-        await api.add(item.note, item.day, item.today);
+        await api.add(item.note, item.day, item.today, item.key);
         result.synced++;
       } catch (err) {
         if (err instanceof ApiError && err.status === 422) result.dropped++; // can never be saved

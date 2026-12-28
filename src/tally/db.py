@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, create_engine
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.pool import StaticPool
@@ -35,6 +35,8 @@ class Entry(Base):
     category: Mapped[str] = mapped_column(String(20))
     note: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Set by the app for each typed note ("<id>:<n>" per item), so a resend is recognised and not saved twice.
+    client_id: Mapped[str | None] = mapped_column(String(80), default=None)
 
 
 class Rule(Base):
@@ -70,3 +72,15 @@ def make_engine(url: str) -> Engine:
             kwargs["poolclass"] = StaticPool
         return create_engine(url, **kwargs)
     return create_engine(url, pool_pre_ping=True)
+
+
+def init_db(engine: Engine) -> None:
+    """Create missing tables, and bring a database made by an older version up to date."""
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        if "client_id" not in {c["name"] for c in inspect(conn).get_columns("entries")}:
+            conn.execute(text("ALTER TABLE entries ADD COLUMN client_id VARCHAR(80)"))
+        # Rows without a client_id never clash: NULLs count as different in a unique index.
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_entries_user_client ON entries (user_id, client_id)"
+        ))

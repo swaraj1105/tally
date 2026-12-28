@@ -63,7 +63,9 @@ export const api = {
   logout: () => call<void>("/auth/logout", { method: "POST" }, false),
   me: () => call<{ id: number; email: string }>("/me"),
   parse: (note: string, day: string, today: string) => call<Parsed[]>("/parse/items", post({ note, day, today })),
-  add: (note: string, day: string, today: string) => call<Entry[]>("/entries/items", post({ note, day, today })),
+  // client_id names this typed note, so sending it again after a lost reply does not save it twice.
+  add: (note: string, day: string, today: string, client_id?: string) =>
+    call<Entry[]>("/entries/items", post({ note, day, today, client_id })),
   entries: (query: string) => call<Entry[]>(`/entries?${query}`),
   edit: (id: number, note: string, today: string) => call<Entry>(`/entries/${id}`, { method: "PUT", body: JSON.stringify({ note, today }) }),
   remove: (id: number) => call<void>(`/entries/${id}`, { method: "DELETE" }),
