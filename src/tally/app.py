@@ -177,7 +177,7 @@ def create_app(
             status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Wait a few minutes and try again."
         )
 
-    @app.get("/health")
+    @app.api_route("/health", methods=["GET", "HEAD"])
     def health():
         return {"ok": True}
 
