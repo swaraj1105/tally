@@ -1,73 +1,99 @@
 # Tally
 
-Type a quick note, get an expense. `swiggy 486 dinner yesterday` becomes ₹486, Food, Swiggy, yesterday.
+Type what you spend, in your own words. Tally reads the amount, the day, the merchant and the category, and gives every day one color on a calendar. Darker means you spent more.
 
-## Status
+`swiggy 486 dinner yesterday` becomes ₹486, Food, Swiggy, yesterday. No bank connection, no forms.
 
-Steps 1 to 4 done, step 5 (install and deploy) in progress: note parser, multi-user API, and the web app with sign in, Add, Month and Insights screens (`web/`). Next: installable app, polish and deploy.
+<p>
+  <img src="docs/screens/sign-in.png" alt="Sign in screen" width="23%">
+  <img src="docs/screens/add.png" alt="Add screen: a week strip, a note box and today's entries" width="23%">
+  <img src="docs/screens/month.png" alt="Month screen: a calendar heatmap and category bars with a budget" width="23%">
+  <img src="docs/screens/insights.png" alt="Insights screen: plain sentences about the month" width="23%">
+</p>
 
-## Run the tests
+## What it does
+
+- **Quick notes.** One text box. It shows how it read your note before you save it.
+- **Learns from corrections.** Tap a category pill to say "this merchant is always Food". It re-labels your earlier entries and uses the rule from then on.
+- **Heatmap calendar.** Each day is one of five colors, scaled to your own spending.
+- **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
+- **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
+- **Many users.** Every account only sees its own data.
+- **Your data stays yours.** Export everything as CSV, change your password, or delete the account and all its data.
+- **Installable.** Works as an app on a phone's home screen.
+
+## How it is built
+
+| Part | Choice |
+| --- | --- |
+| API | Python, FastAPI, SQLAlchemy |
+| Database | SQLite for local use, Postgres in production |
+| Web | Next.js, React, TypeScript, Tailwind |
+| Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
+| Tests | pytest: 227 tests, run on Python 3.10 and 3.12 and on Postgres |
+
+Decisions worth knowing about:
+
+- **One parser, on the server.** The note box asks the API how a note would be read (`POST /parse`), so the preview and the saved entry can never disagree.
+- **The browser only talks to its own origin.** Next.js forwards `/api/*` to the Python API. That removes CORS and lets the session cookie be HttpOnly and SameSite.
+- **Learned rules belong to a user.** One person calling a shop "Food" does not change how anyone else's notes are read.
+- **Logins are rate limited.** Five wrong passwords lock an email for 15 minutes. Changing a password signs out every other device.
+
+The note parser (`src/tally/parser.py`) handles amounts like `₹40`, `rs 40`, `40/-`, `1,20,000` and `1.5k`, and dates like `yesterday`, `friday`, `12 dec` and `5th`. About 110 example notes are checked in `tests/test_parser.py`.
+
+## Run it locally
+
+You need Python 3.10 or newer and Node 18 or newer.
 
 ```bash
+# API, in one terminal
 pip install -e ".[dev]"
-pytest
-```
-
-## Use it
-
-```python
-from datetime import date
-from tally import parse_note
-
-parse_note("uber 312 yesterday", today=date(2026, 12, 27))
-# Parsed(amount=312, day=2026-12-26, merchant='Uber', category='Transport', ...)
-```
-
-Pass `learned={"kirana": "Food"}` to apply a user's own merchant rules; they win over the built-in dictionary.
-
-## Run the API
-
-```bash
 export TALLY_SECRET=$(python -c "import secrets; print(secrets.token_hex(32))")
 uvicorn --factory tally.app:create_app --reload
-```
 
-`TALLY_SECRET` signs login tokens and must be at least 32 characters; the app will not start without it. `DATABASE_URL` defaults to a local SQLite file (`sqlite:///./tally.db`) and accepts a Postgres URL later. Interactive docs are at `/docs`.
-
-| Route | What it does |
-| --- | --- |
-| `POST /auth/register`, `POST /auth/login` | Returns a token. Send it as `Authorization: Bearer <token>`. |
-| `GET /me` | The signed-in user. |
-| `POST /auth/password` | Body `current_password`, `new_password`. Signs out every other device. |
-| `POST /entries` | Body `{"note": "swiggy 486 dinner"}`, optional `day` and `today`. Parses and saves. |
-| `GET /entries` | Filters: `month=2026-12`, `day=`, `category=`. |
-| `PATCH /entries/{id}` | Body `{"category": "Food"}`. Re-labels every entry from that merchant and remembers the rule. |
-| `DELETE /entries/{id}` | Removes an entry. |
-| `GET /rules`, `DELETE /rules/{merchant}` | The merchants this user has taught Tally. |
-| `POST /parse` | Same body as `POST /entries`. Shows how a note would be read, saves nothing. |
-| `PUT /entries/{id}` | Edit an entry by sending a new note. It keeps its day unless the note names one. |
-| `GET /export.csv` | Every entry as a spreadsheet file. |
-| `GET /budgets`, `PUT /budgets/{category}`, `DELETE /budgets/{category}` | Monthly limits per category. |
-| `POST /auth/delete` | Body `password`. Deletes the account and all its data. |
-| `GET /months/2026-12/insights` | Biggest category (and change on last month), top merchant, heaviest day, no-spend days. |
-| `GET /months/2026-12` | Total, daily average, category totals and per-day totals. |
-
-Every route except sign up and sign in only sees the signed-in user's own data.
-
-## Run the web app
-
-Start the API as above (port 8000), then in another terminal:
-
-```bash
+# Web, in another terminal
 cd web
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The browser calls `/api/*` and Next forwards it to the API, so there is nothing to configure locally. If the API runs elsewhere, set `TALLY_API_URL`. `npm run build` makes a production build.
+Open http://localhost:3000 and create an account. On Windows Command Prompt, set the secret with
+`for /f %i in ('python -c "import secrets; print(secrets.token_hex(32))"') do set TALLY_SECRET=%i`.
 
-Add screen: a week strip colored by how much you spent each day, a note box that shows how Tally reads what you type, one-tap repeats of your recent notes, and a category pill on every entry that teaches Tally a merchant.
+`TALLY_SECRET` signs login cookies and must be at least 32 characters. `DATABASE_URL` defaults to a local SQLite file and accepts a Postgres URL. If the API is not on port 8000, set `TALLY_API_URL` for the web app.
 
-Month screen: a calendar heatmap (tap a day), category bars that filter the list, and every entry grouped by day. Insights screen: four plain sentences about the month and a strip of quiet to heavy days.
+```bash
+pytest                       # API tests
+TALLY_TEST_DATABASE_URL=postgresql://user:pass@localhost/tally_test pytest   # same tests on Postgres
+cd web && npm run build      # type-checks and builds the web app
+```
 
-Deploying: see [DEPLOY.md](DEPLOY.md). To run the API tests on Postgres, set `TALLY_TEST_DATABASE_URL` to an empty database.
+To put it online for free, follow [DEPLOY.md](DEPLOY.md).
+
+## API
+
+Interactive docs are at `/docs` on a running API.
+
+| Route | What it does |
+| --- | --- |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Start and end a session. |
+| `POST /auth/password`, `POST /auth/delete` | Change password, delete the account. |
+| `GET /me` | The signed-in user. |
+| `POST /parse` | Show how a note would be read, saving nothing. |
+| `POST /entries`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`), edit and remove entries. |
+| `PATCH /entries/{id}` | Set a category and teach Tally that merchant. |
+| `GET /rules`, `DELETE /rules/{merchant}` | See and forget what Tally learned. |
+| `GET /budgets`, `PUT /budgets/{category}`, `DELETE /budgets/{category}` | Monthly limits. |
+| `GET /months/{yyyy-mm}`, `GET /months/{yyyy-mm}/insights` | Totals, per-day totals and the facts behind the insights. |
+| `GET /export.csv` | Every entry as a spreadsheet file. |
+
+## Known limits
+
+- Login attempts are counted in memory, which is enough for one server instance.
+- There is no password reset by email and no email check at sign-up yet.
+- Amounts are whole rupees.
+- The parser is rule based, so a merchant it does not know falls under Other until you teach it.
+
+## License
+
+[MIT](LICENSE)
