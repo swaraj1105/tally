@@ -318,6 +318,20 @@ def create_app(
         db.commit()
         return Response(status_code=204)
 
+    @app.put("/entries/{entry_id}", response_model=EntryOut)
+    def edit_entry(entry_id: int, body: NoteIn, db: DB, user: Me):
+        """Replace an entry by re-reading a new note. The entry keeps its day unless the note names one."""
+        entry = own_entry(db, user, entry_id)
+        parsed = parse_note(
+            body.note, today=body.today, default_day=entry.day, learned=rules_for(db, user)
+        )
+        if parsed is None:
+            raise HTTPException(422, 'Add an amount, for example "chai 20".')
+        entry.day, entry.raw, entry.merchant = parsed.day, parsed.raw, parsed.merchant
+        entry.amount, entry.category, entry.note = parsed.amount, parsed.category, parsed.note
+        db.commit()
+        return entry
+
     @app.get("/export.csv")
     def export_csv(db: DB, user: Me):
         """Every entry, oldest first, as a spreadsheet file."""

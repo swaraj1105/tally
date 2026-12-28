@@ -15,6 +15,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [months, setMonths] = useState<Record<string, Month>>({});
   const [entries, setEntries] = useState<Entry[]>([]);
   const [popover, setPopover] = useState<number | null>(null);
+  const [editing, setEditing] = useState<{ id: number; text: string; error: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undoId?: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -78,6 +79,19 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     await api.remove(id);
     setPopover(null);
     await refresh();
+  }
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    try {
+      const saved = await api.edit(editing.id, editing.text, today);
+      setEditing(null);
+      await refresh();
+      showToast({ text: `Updated · ${inr(saved.amount)} ${saved.category}, ${relativeLabel(saved.day, today)}` });
+    } catch (err) {
+      setEditing({ ...editing, error: err instanceof Error ? err.message : "Could not save. Try again." });
+    }
   }
 
   async function teach(e: Entry, category: Category) {
@@ -203,6 +217,19 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
             </li>
           )}
           {dayEntries.map((e) => (
+            editing?.id === e.id ? (
+              <li key={e.id} className="anim-in border border-accent bg-card p-2.5" style={{ borderRadius: "var(--radius-card)" }}>
+                <form onSubmit={saveEdit} className="flex items-center gap-2">
+                  <input id="edit-note" autoFocus value={editing.text} aria-label="Edit entry"
+                    onChange={(ev) => setEditing({ ...editing, text: ev.target.value, error: "" })}
+                    onKeyDown={(ev) => { if (ev.key === "Escape") setEditing(null); }}
+                    className="min-w-0 flex-1 bg-transparent px-1.5 text-[15px] font-medium outline-none" />
+                  <button type="submit" className="h-9 rounded-xl bg-accent px-3.5 text-[12.5px] font-bold text-accent-ink">Save</button>
+                  <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-xl border border-line px-3 text-[12.5px] font-semibold">Cancel</button>
+                </form>
+                {editing.error && <p role="alert" className="px-1.5 pt-1.5 text-[12px] font-medium text-accent">{editing.error}</p>}
+              </li>
+            ) : (
             <li key={e.id} className="anim-in relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3"
               style={{ borderRadius: "var(--radius-card)" }}>
               <div className="flex min-w-0 items-center gap-2">
@@ -211,8 +238,13 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                   aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
                   className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">{e.category}</button>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <span className="tnum text-[14px] font-bold">{inr(e.amount)}</span>
+              <div className="flex shrink-0 items-center">
+                <span className="tnum mr-0.5 text-[14px] font-bold">{inr(e.amount)}</span>
+                <button type="button" onClick={() => { setPopover(null); setEditing({ id: e.id, text: [e.merchant.toLowerCase(), e.amount, e.note].filter(Boolean).join(" "), error: "" }); }}
+                  aria-label={`Edit ${e.merchant} ${inr(e.amount)}`}
+                  className="flex h-8 w-8 items-center justify-center text-muted">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                </button>
                 <button type="button" onClick={() => remove(e.id)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
                   className="flex h-8 w-8 items-center justify-center text-[16px] leading-none text-muted">×</button>
               </div>
@@ -226,6 +258,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                 </div>
               )}
             </li>
+            )
           ))}
         </ul>
       </section>

@@ -57,6 +57,7 @@ export const api = {
   parse: (note: string, day: string, today: string) => call<Parsed | null>("/parse", post({ note, day, today })),
   add: (note: string, day: string, today: string) => call<Entry>("/entries", post({ note, day, today })),
   entries: (query: string) => call<Entry[]>(`/entries?${query}`),
+  edit: (id: number, note: string, today: string) => call<Entry>(`/entries/${id}`, { method: "PUT", body: JSON.stringify({ note, today }) }),
   remove: (id: number) => call<void>(`/entries/${id}`, { method: "DELETE" }),
   setCategory: (id: number, category: Category) => call<Entry>(`/entries/${id}`, { method: "PATCH", body: JSON.stringify({ category }) }),
   month: (month: string, today: string) => call<Month>(`/months/${month}?today=${today}`),
