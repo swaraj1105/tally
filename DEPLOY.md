@@ -16,7 +16,10 @@ Do them in this order. Keep every secret in the host's settings, never in git.
 4. Deploy. Note the URL, for example `https://tally-api.onrender.com`.
 
 The free plan sleeps after about 15 idle minutes, so the first request after a break takes up to a minute.
-Tables are created on first start. Changing `TALLY_SECRET` signs everyone out.
+Tables are created and updated on start. Changing `TALLY_SECRET` signs everyone out.
+
+To stop it sleeping, have a monitor such as UptimeRobot request `https://<your-api>/health` every 5 minutes.
+The free plan has a monthly hour allowance, so check it if you run more than one free service.
 
 ## 3. Web: Vercel
 1. Import this repo. Set **Root Directory** to `web`.
