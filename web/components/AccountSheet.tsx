@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
+import { useEscape } from "@/lib/useEscape";
 
 export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
 }) {
+  useEscape(onClose);
   const { categories, add: addCategory, remove: removeCategory } = useCategories();
   const [catName, setCatName] = useState("");
   const [catMsg, setCatMsg] = useState("");
@@ -71,10 +73,10 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
   const input = "w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus-visible:border-accent";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:items-center lg:justify-center" onClick={onClose}>
       <div role="dialog" aria-label="Account" onClick={(e) => e.stopPropagation()}
-        className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25" />
+        className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:max-w-[480px] lg:rounded-[20px] lg:border">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25 lg:hidden" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[12px] text-muted">Signed in as</div>

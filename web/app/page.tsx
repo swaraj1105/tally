@@ -5,11 +5,19 @@ import AccountSheet from "@/components/AccountSheet";
 import AddScreen from "@/components/AddScreen";
 import AuthScreen from "@/components/AuthScreen";
 import BottomNav, { type Screen } from "@/components/BottomNav";
+import BudgetsSheet from "@/components/BudgetsSheet";
+import AddView from "@/components/desktop/AddView";
+import InsightsView from "@/components/desktop/InsightsView";
+import MonthView from "@/components/desktop/MonthView";
+import Rail from "@/components/desktop/Rail";
+import Toast from "@/components/Toast";
+import { useDataVersion, useDesktop, useMonthData } from "@/lib/hooks";
+import { LoggerProvider, useLogger } from "@/lib/logger";
 import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { CategoriesProvider } from "@/lib/categories";
-import { isoDay } from "@/lib/format";
+import { isoDay, monthOf } from "@/lib/format";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
 export default function Home() {
@@ -40,27 +48,96 @@ export default function Home() {
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [today] = useState(() => isoDay(new Date()));
+  return (
+    <CategoriesProvider>
+      <LoggerProvider email={email} today={today}>
+        <Screens email={email} today={today} onSignOut={onSignOut} />
+      </LoggerProvider>
+    </CategoriesProvider>
+  );
+}
+
+function Screens({ email, today, onSignOut }: { email: string; today: string; onSignOut: () => void }) {
+  const desktop = useDesktop();
+  const version = useDataVersion();
+  const { toast, undo } = useLogger();
   const [selected, setSelected] = useState(today);
   const [screen, setScreen] = useState<Screen>("add");
   const [account, setAccount] = useState(false);
+  const [budgetsOpen, setBudgetsOpen] = useState(false);
   const [ruleCount, setRuleCount] = useState<number | null>(null);
   const initials = email.slice(0, 2).toUpperCase();
 
-  // Refreshed whenever the account sheet closes, since that is where rules are removed.
+  // Also refreshed when the account sheet closes, since that is where rules are removed.
   useEffect(() => {
     if (!account) api.rules().then((r) => setRuleCount(r.length)).catch(() => setRuleCount(null));
-  }, [account, screen]);
+  }, [account, screen, version]);
+
+  // Desktop shortcuts: 1, 2, 3 change screen, "/" jumps to the note box, Ctrl or Cmd + Z undoes the last log.
+  useEffect(() => {
+    if (!desktop) return;
+    function onKey(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"]')) return;
+      const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ? e.target : null;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        // Inside a note box with text, the browser's own undo must keep working.
+        if (field?.value || !toast?.undoIds) return;
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if (field && e.key === "Escape") { field.blur(); return; }
+      if (field || e.metaKey || e.ctrlKey || e.altKey) return;
+      const next = ({ "1": "add", "2": "month", "3": "insights" } as const)[e.key];
+      // preventDefault, or the digit is typed into the note box that takes focus on the Add screen.
+      if (next) { e.preventDefault(); setScreen(next); }
+      else if (e.key === "/") {
+        e.preventDefault();
+        if (screen === "insights") setScreen("add");
+        setTimeout(() => document.getElementById("note")?.focus(), 0);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desktop, screen, toast, undo]);
 
   const common = { today, initials, onAccount: () => setAccount(true) };
   return (
-    <CategoriesProvider>
-      {screen === "add" && <AddScreen {...common} email={email} selected={selected} setSelected={setSelected} />}
-      {screen === "month" && (
-        <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
+    <>
+      {desktop ? (
+        <div className="grid min-h-dvh grid-cols-[236px_minmax(0,1fr)]">
+          <Rail email={email} today={today} screen={screen} onChange={setScreen}
+            onAccount={() => setAccount(true)} onBudgets={() => setBudgetsOpen(true)} />
+          <main className="min-w-0 px-10 pb-16 pt-8">
+            <div className="mx-auto max-w-[1180px]">
+              {screen === "add" && (
+                <AddView today={today} selected={selected} setSelected={setSelected} ruleCount={ruleCount}
+                  onOpenMonth={() => setScreen("month")} onAccount={() => setAccount(true)} />
+              )}
+              {screen === "month" && <MonthView today={today} selected={selected} setSelected={setSelected} onBudgets={() => setBudgetsOpen(true)} />}
+              {screen === "insights" && <InsightsView today={today} />}
+            </div>
+          </main>
+        </div>
+      ) : (
+        <>
+          {screen === "add" && <AddScreen {...common} selected={selected} setSelected={setSelected} />}
+          {screen === "month" && (
+            <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
+          )}
+          {screen === "insights" && <InsightsScreen {...common} ruleCount={ruleCount} />}
+          <BottomNav screen={screen} onChange={setScreen} />
+        </>
       )}
-      {screen === "insights" && <InsightsScreen {...common} ruleCount={ruleCount} />}
-      <BottomNav screen={screen} onChange={setScreen} />
+      <Toast />
+      {budgetsOpen && <DesktopBudgets today={today} onClose={() => setBudgetsOpen(false)} />}
       {account && <AccountSheet email={email} onClose={() => setAccount(false)} onSignOut={onSignOut} />}
-    </CategoriesProvider>
+    </>
   );
+}
+
+function DesktopBudgets({ today, onClose }: { today: string; onClose: () => void }) {
+  const { data, budgets, setBudgets, ready } = useMonthData(monthOf(today), today);
+  if (!ready || !data) return null;
+  return <BudgetsSheet budgets={budgets} spent={data.category_totals} onClose={onClose} onSaved={setBudgets} />;
 }
