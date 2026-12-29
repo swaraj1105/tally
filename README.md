@@ -23,7 +23,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
 - **Many users.** Every account only sees its own data.
 - **Your data stays yours.** Export everything as CSV, change your password, or delete the account and all its data.
-- **Installable.** Works as an app on a phone's home screen.
+- **Installable.** Add it to a phone's home screen and it opens like an app.
 
 ## How it is built
 
@@ -33,7 +33,9 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 300 tests, run on Python 3.10 and 3.12 and on Postgres |
+| Tests | pytest: 300 tests |
+| CI | GitHub Actions: tests on Python 3.10, 3.12 and Postgres 16, plus a web build |
+| Hosting | Neon (database), Render (API), Vercel (web) |
 
 Decisions worth knowing about:
 
@@ -47,7 +49,7 @@ The note parser (`src/tally/parser.py`) handles amounts like `₹40`, `rs 40`, `
 
 ## Run it locally
 
-You need Python 3.10 or newer and Node 18 or newer.
+You need Python 3.10 or newer and Node 20.9 or newer.
 
 ```bash
 # API, in one terminal
@@ -98,7 +100,9 @@ Interactive docs are at `/docs` on a running API.
 - There is no password reset by email and no email check at sign-up yet.
 - Amounts are whole rupees.
 - Offline, the entry list and the Month and Insights screens are empty, because they need the server. Only adding notes works.
-- The parser is rule based, so a merchant it does not know falls under Other until you teach it.
+- The parser is rule based, so a merchant it does not know falls under Other until you teach it or name a category in the note.
+- There are no recurring entries yet, so rent and subscriptions are typed each month.
+- The tests cover the API. The web app is type-checked and built in CI but has no automated tests.
 
 ## License
 
