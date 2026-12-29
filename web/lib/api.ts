@@ -38,6 +38,8 @@ function invalidInputMessage(path: string) {
   return 'Type what you spent, for example "chai 20".';
 }
 
+export const CHANGED = "tally:changed";
+
 async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
   // The session lives in an HttpOnly cookie the browser sends by itself.
   const res = await fetch(`/api${path}`, { ...init, headers: { "content-type": "application/json" } });
@@ -51,7 +53,13 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
     } catch {}
     throw new ApiError(res.status, msg);
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  const data = res.status === 204 ? (undefined as T) : await res.json();
+  // Tell every screen on show that saved data changed, so it can load it again.
+  const method = init.method ?? "GET";
+  if (method !== "GET" && !path.startsWith("/parse") && !path.startsWith("/auth")) {
+    window.dispatchEvent(new Event(CHANGED));
+  }
+  return data;
 }
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });

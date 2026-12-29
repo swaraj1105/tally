@@ -12,6 +12,7 @@
   --border: #e5e1d8;
   --accent: #a64b2a;
   --accent-ink: #faf8f4;
+  --rail: #f4efe7;
   --h0: #f1ede7; --h1: #f7e2d4; --h2: #edbc9f; --h3: #d9825b; --h4: #a64b2a;
   --hf0: #191716; --hf1: #191716; --hf2: #191716; --hf3: #191716; --hf4: #faf8f4;
   --radius-cell: 10px;
@@ -28,6 +29,7 @@
     --border: #2f2e2a;
     --accent: #df8a64;
     --accent-ink: #191716;
+    --rail: #171513;
     --h0: #242220; --h1: #3d2b22; --h2: #623d2b; --h3: #9b5839; --h4: #df8a64;
     --hf0: #faf8f4; --hf1: #faf8f4; --hf2: #faf8f4; --hf3: #faf8f4; --hf4: #191716;
     color-scheme: dark;
@@ -36,6 +38,7 @@
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-rail: var(--rail);
   --color-card: var(--card);
   --color-muted-bg: var(--muted-bg);
   --color-ink: var(--ink);
@@ -57,3 +60,34 @@ body { -webkit-font-smoothing: antialiased; }
 @layer base {
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
+
+/* Desktop uses its own "Warm Paper" palette, ramp and type. Phones are unchanged. */
+@media (min-width: 1024px) {
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --rail: #f4efe7; --muted-bg: #efeae1;
+    --ink: #1c1a17; --muted: #6b655d; --border: #e6dfd3;
+    --accent: #8f3f20; --accent-ink: #ffffff;
+    --h0: #efeae1; --h1: #f2d5c4; --h2: #e5a989; --h3: #cc724b; --h4: #8f3f20;
+    --hf0: #6b655d; --hf1: #3d1f13; --hf2: #2e150b; --hf3: #1c1a17; --hf4: #ffffff;
+  }
+  body { font-family: 'Inter Variable', ui-sans-serif, system-ui, sans-serif; }
+  .font-display, .lg\:font-display { font-family: 'Fraunces Variable', Georgia, serif; }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141311; --card: #1c1a17; --rail: #171513; --muted-bg: #25221e;
+    --ink: #f5f1e9; --muted: #a69e92; --border: #2d2a25;
+    --accent: #d47a53; --accent-ink: #1c1a17;
+    --h0: #22201c; --h1: #3e281f; --h2: #683b28; --h3: #a65232; --h4: #d47a53;
+    --hf0: #a69e92; --hf1: #f2d5c4; --hf2: #fcece2; --hf3: #ffffff; --hf4: #1c1a17;
+  }
+}
+
+.kbd { font-family: ui-monospace, monospace; font-size: 10px; line-height: 1.4; padding: 1px 5px; border-radius: 5px; background: var(--muted-bg); border: 1px solid var(--border); color: var(--muted); }
+.heat { transition: transform 0.14s ease-out; }
+.heat:not(:disabled):hover { transform: translateY(-1px); }
+.heat-selected { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.heat-future { border: 1px dashed var(--border); color: var(--muted); opacity: 0.6; cursor: default; }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@media (min-width: 1024px) { .lg\:anim-drawer { animation: drawer-in 0.22s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .lg\:anim-drawer { animation: none; } .heat { transition: none; } }

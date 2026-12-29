@@ -11,6 +11,8 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
   <img src="docs/screens/insights.png" alt="Insights screen: plain sentences about the month" width="23%">
 </p>
 
+<p><img src="docs/screens/desktop.png" alt="Desktop layout: navigation rail, week strip, note box, today's entries and a month calendar" width="94%"></p>
+
 ## What it does
 
 - **Quick notes.** One text box. It shows how it read your note before you save it.
@@ -23,6 +25,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
 - **Many users.** Every account only sees its own data.
 - **Your data stays yours.** Export everything as CSV, change your password, or delete the account and all its data.
+- **Two layouts.** A phone layout, and from 1024px wide a desktop one with a side rail and keyboard shortcuts (`1` `2` `3` to switch screens, `/` to type, `Ctrl`/`⌘` + `Z` to undo).
 - **Installable.** Add it to a phone's home screen and it opens like an app.
 
 ## How it is built

@@ -2,7 +2,7 @@
 
 export type Screen = "add" | "month" | "insights";
 
-const TABS: { id: Screen; label: string; icon: React.ReactNode }[] = [
+export const TABS: { id: Screen; label: string; icon: React.ReactNode }[] = [
   { id: "add", label: "Add", icon: <path d="M12 5v14M5 12h14" /> },
   { id: "month", label: "Month", icon: <><rect x="3" y="4" width="18" height="17" rx="4" /><path d="M3 9h18M8 2v4M16 2v4" /></> },
   { id: "insights", label: "Insights", icon: <path d="M4 19h16M7 15v-4M12 15V7M17 15v-6" /> },

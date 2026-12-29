@@ -1,53 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, type Budgets, type Insights, type Month } from "@/lib/api";
-import { daysInMonth, fromIso, inr, monthLabel, monthOf, tierFn } from "@/lib/format";
+import { useState } from "react";
+import { fromIso, inr, monthLabel, monthOf } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
+import { useInsightsData } from "@/lib/hooks";
+import { budgetWarnings, TIER_NAMES, tierCounts } from "@/lib/insights";
 import MonthHeader from "./MonthHeader";
-
-const TIER_NAMES = ["no spend", "quiet", "light", "middling", "heavy"];
 
 export default function InsightsScreen({ today, initials, onAccount, ruleCount }: {
   today: string; initials: string; onAccount: () => void; ruleCount: number | null;
 }) {
   const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(today));
-  const [ins, setIns] = useState<Insights | null>(null);
-  const [data, setData] = useState<Month | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [budgets, setBudgets] = useState<Budgets>({});
-
-  useEffect(() => {
-    let stale = false;
-    setIns(null); setData(null); setFailed(false);
-    Promise.all([api.insights(month, today), api.month(month, today), api.budgets()])
-      .then(([i, m, b]) => { if (!stale) { setIns(i); setData(m); setBudgets(b); } })
-      .catch(() => { if (!stale) setFailed(true); });
-    return () => { stale = true; };
-  }, [month, today]);
-
-  // Show data only once it belongs to the month on screen, so a switch never flashes the old month.
-  const ready = ins?.month === month && data?.month === month;
+  const { ins, data, budgets, failed, ready } = useInsightsData(month, today);
   const name = monthLabel(month).split(" ")[0];
-  const tier = tierFn(Object.values(data?.daily_totals ?? {}));
-  const counts = [0, 0, 0, 0, 0];
-  if (data) {
-    for (let d = 1; d <= data.days_counted; d++) {
-      counts[tier(data.daily_totals[`${month}-${String(d).padStart(2, "0")}`] ?? 0)]++;
-    }
-  }
-
-  // Budget warnings only make sense while the month is still running.
-  const daysLeft = daysInMonth(month) - Number(today.slice(8));
-  const budgetLines = !ready || month !== monthOf(today) ? [] : CATEGORIES.flatMap((c) => {
-    const limit = budgets[c];
-    const spent = data?.category_totals[c] ?? 0;
-    if (!limit || spent * 100 < limit * 80) return [];
-    if (spent > limit) return [`${c} is over its ${inr(limit)} budget by ${inr(spent - limit)}.`];
-    const left = daysLeft === 0 ? "on the last day" : `with ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`;
-    return [`${c} is at ${Math.round((spent * 100) / limit)}% of its ${inr(limit)} budget, ${left}.`];
-  });
+  const counts = ready && data ? tierCounts(data) : [0, 0, 0, 0, 0];
+  const budgetLines = ready && data ? budgetWarnings(data, budgets, CATEGORIES, today) : [];
 
   const cat = ready ? ins?.top_category : null;
   const dayName = (iso: string) => fromIso(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });

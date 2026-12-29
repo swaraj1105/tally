@@ -29,7 +29,8 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
   const field = "w-full rounded-[var(--radius-card)] border border-line bg-card px-3.5 py-3 text-[15px] text-ink outline-none focus-visible:border-accent";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col justify-center px-7 py-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col justify-center px-7 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] lg:grid lg:max-w-none lg:grid-cols-2 lg:p-0">
+      <div className="lg:flex lg:flex-col lg:justify-center lg:self-stretch lg:border-r lg:border-line lg:bg-rail lg:px-[12%]">
       <div className="mb-6 flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-accent-ink">T</span>
         <span className="text-[19px] font-bold tracking-tight">Tally</span>
@@ -41,10 +42,11 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
         ))}
       </div>
 
-      <h1 className="text-[30px] font-bold leading-[1.12] tracking-tight">Every day,<br />one color.</h1>
+      <h1 className="text-[30px] font-bold leading-[1.12] tracking-tight lg:font-display lg:text-[52px] lg:font-normal">Every day,<br />one color.</h1>
       <p className="mt-2.5 text-[14px] leading-relaxed text-muted">Type what you spend. Darker means you spent more.</p>
+      </div>
 
-      <form onSubmit={submit} className="mt-8 space-y-3">
+      <form onSubmit={submit} className="mt-8 space-y-3 lg:mt-0 lg:w-full lg:max-w-[400px] lg:self-center lg:justify-self-center lg:px-6">
         <label className="block">
           <span className="mb-1 block text-[12px] font-semibold text-muted">Email</span>
           <input id="email" type="email" autoComplete="email" required value={email}

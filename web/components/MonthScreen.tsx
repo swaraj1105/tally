@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type Budgets, type Category, type Entry, type Month } from "@/lib/api";
+import { type Category } from "@/lib/api";
+import { useMonthData } from "@/lib/hooks";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierBounds, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
@@ -16,24 +17,13 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
 }) {
   const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(selected));
-  const [data, setData] = useState<Month | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
   const [filter, setFilter] = useState<Category | null>(null);
   const [shown, setShown] = useState(PAGE);
-  const [failed, setFailed] = useState(false);
-  const [budgets, setBudgets] = useState<Budgets>({});
   const [budgetSheet, setBudgetSheet] = useState(false);
+  const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
-  useEffect(() => {
-    let stale = false;
-    setData(null); setFailed(false); setFilter(null); setShown(PAGE);
-    Promise.all([api.month(month, today), api.entries(`month=${month}`), api.budgets()])
-      .then(([m, e, b]) => { if (!stale) { setData(m); setEntries(e); setBudgets(b); } })
-      .catch(() => { if (!stale) setFailed(true); });
-    return () => { stale = true; };
-  }, [month, today]);
+  useEffect(() => { setFilter(null); setShown(PAGE); }, [month]);
 
-  const ready = data?.month === month;
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
   const tier = tierFn(values);

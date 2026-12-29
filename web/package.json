@@ -7,6 +7,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^6.0.2",
+    "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
