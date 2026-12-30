@@ -6,6 +6,7 @@ import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
+import Loading from "./Loading";
 import MonthHeader from "./MonthHeader";
 import SearchBox from "./SearchBox";
 import { useLogger } from "@/lib/logger";
@@ -81,7 +82,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   const list = visible.filter((e) => e.day === d);
                   return (
                     <div key={d}>
-                      <div className="mb-1.5 flex justify-between px-0.5 text-[11px] font-semibold text-muted">
+                      <div className="mb-1.5 flex justify-between px-0.5 text-[12px] font-semibold text-muted">
                         <h3>{dayHeading(d, today)}</h3>
                         <span className="tnum">{inr(list.reduce((s, e) => s + e.amount, 0))}</span>
                       </div>
@@ -90,7 +91,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                           <li key={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate font-semibold">{e.merchant}</span>
-                              <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
+                              <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</span>
                             </span>
                             <span className="tnum font-bold">{inr(e.amount)}</span>
                           </li>
@@ -122,14 +123,14 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
       )}
       {foundDays.map((d) => (
         <div key={d}>
-          <h3 className="mb-1.5 px-0.5 text-[11px] font-semibold text-muted">{searchHeading(d, today)}</h3>
+          <h3 className="mb-1.5 px-0.5 text-[12px] font-semibold text-muted">{searchHeading(d, today)}</h3>
           <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
             {search.entries.filter((e) => e.day === d).map((e) => (
               <li key={e.id}>
                 <button type="button" onClick={() => { setSelected(e.day); onAddToDay(); }} className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[12.5px]">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-semibold">{e.merchant}</span>
-                    <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
+                    <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</span>
                   </span>
                   <span className="tnum font-bold">{inr(e.amount)}</span>
                 </button>
@@ -149,7 +150,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
       {search.active ? results : (<>
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load this month. Check your connection and try again.</p>}
-      {!ready && !failed && <div aria-busy="true" className="h-64" />}
+      {!ready && !failed && <Loading />}
 
       {ready && data && (
         <div key={month} className={`space-y-4 ${slide || "anim-in"}`}>
@@ -174,7 +175,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   <span className="font-semibold">{inMonth ? dayHeading(selected, today) : "Pick a day"}</span>
                   {inMonth && <span className="tnum text-muted">{inr(selTotal)} · {TIER_WORDS[tier(selTotal)]}</span>}
                 </div>
-                <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold text-muted">
+                <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[12px] font-semibold text-muted">
                   {LETTERS.map((l, i) => <span key={i}>{l}</span>)}
                 </div>
                 <div className="grid grid-cols-7 gap-1.5">
@@ -188,7 +189,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     return (
                       <button key={iso} type="button" disabled={future} onClick={() => pickDay(iso)} aria-pressed={sel}
                         aria-label={`${dayHeading(iso, today)}, ${inr(daily[iso] ?? 0)}`}
-                        className="tnum flex h-9 items-center justify-center text-[11.5px] font-semibold transition-transform active:scale-95 disabled:cursor-default"
+                        className="tnum flex h-9 items-center justify-center text-[12px] font-semibold transition-transform active:scale-95 disabled:cursor-default"
                         style={{
                           background: future ? "transparent" : `var(--h${t})`, color: `var(--hf${t})`,
                           border: future ? "1px dashed var(--border)" : "none", opacity: future ? 0.55 : 1,
@@ -198,20 +199,13 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     );
                   })}
                 </div>
-                <div className="mt-3 border-t border-line pt-2.5">
-                  <div className="flex justify-between px-0.5 text-[12px] font-semibold text-muted">
-                    <span>Less</span>
-                    <span>More</span>
-                  </div>
-                  {/* Each amount sits under the colour it explains. */}
-                  <div className="mt-1.5 grid auto-cols-fr grid-flow-col gap-1">
-                    {legend.map(({ tier: t, label }) => (
-                      <span key={t} className="flex flex-col items-center gap-1">
-                        <span aria-hidden className="h-8 w-8 rounded-lg border border-line" style={{ background: `var(--h${t})` }} />
-                        <span className="tnum whitespace-nowrap text-[12px]">{label}</span>
-                      </span>
-                    ))}
-                  </div>
+                {/* One line: each colour and the amounts it stands for. */}
+                <div className="tnum mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[12px] text-muted" aria-label="Colour key">
+                  {legend.map(({ tier: t, label }) => (
+                    <span key={t} className="flex items-center gap-1 whitespace-nowrap">
+                      <span aria-hidden className="h-3 w-3 rounded-[3px] border border-line" style={{ background: `var(--h${t})` }} />{label}
+                    </span>
+                  ))}
                 </div>
                 {inMonth && selected <= today && (
                   <button type="button" onClick={onAddToDay}

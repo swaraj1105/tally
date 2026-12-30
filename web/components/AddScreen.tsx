@@ -69,7 +69,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
         <div className="flex items-center gap-2">
           <ThemeButton className="h-9 w-9 rounded-full border border-line bg-muted-bg" />
           <button type="button" onClick={onAccount} aria-label="Account"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[12px] font-bold">
             {initials}
           </button>
         </div>
@@ -86,7 +86,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
             <button key={d} type="button" disabled={future} onClick={() => setSelected(d)}
               aria-pressed={isSel} aria-label={`${dayHeading(d, today)}, ${inr(dailyTotals[d] ?? 0)}`}
               className="flex flex-col items-center gap-1 disabled:cursor-default">
-              <span className={`text-[10px] font-semibold ${isSel ? "text-ink" : "text-muted"}`}>{WEEK_LETTERS[i]}</span>
+              <span className={`text-[12px] font-semibold ${isSel ? "text-ink" : "text-muted"}`}>{WEEK_LETTERS[i]}</span>
               <span className="tnum flex h-10 w-full items-center justify-center text-[13px] font-bold transition-transform active:scale-95"
                 style={{
                   background: future ? "transparent" : `var(--h${t})`,
@@ -105,13 +105,15 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
 
       <section className="mb-4" aria-live="polite">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <div className="tnum text-[40px] font-bold leading-none tracking-tight">{inr(selTotal)}</div>
+          {loaded ? (
+            <div className="tnum text-[40px] font-bold leading-none tracking-tight">{inr(selTotal)}</div>
+          ) : <div role="status" aria-label="Loading" className="h-10 w-28 rounded-xl bg-muted-bg motion-safe:animate-pulse" />}
           {dailyAvg > 0 && (
-            <span className="tnum rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">vs {inr(dailyAvg)} avg</span>
+            <span className="tnum rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">vs {inr(dailyAvg)} avg</span>
           )}
         </div>
         <div className="mt-1.5 text-[13.5px] text-muted">
-          <span className="font-semibold text-ink">{relativeLabel(selected, today)}</span>, {TIER_WORDS[selTier]}
+          <span className="font-semibold text-ink">{relativeLabel(selected, today)}</span>{loaded && `, ${TIER_WORDS[selTier]}`}
         </div>
       </section>
       </div>
@@ -148,7 +150,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                   <strong className="tnum text-ink">{inr(preview.reduce((n, p) => n + p.amount, 0))}</strong> total
                   <span className="mt-1 flex flex-wrap gap-1">
                     {preview.map((p, i) => (
-                      <span key={i} className="rounded-full border border-line bg-card px-2 py-0.5 text-[11.5px] text-ink">
+                      <span key={i} className="rounded-full border border-line bg-card px-2 py-0.5 text-[12px] text-ink">
                         {p.merchant} <span className="tnum">{inr(p.amount)}</span>
                       </span>
                     ))}
@@ -157,7 +159,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
               )}
             </span>
           </>
-        ) : <span>Try: swiggy 486 dinner · chai 20, samosa 30</span>}
+        ) : loaded && entries.length === 0 && <span>Try: swiggy 486 dinner · chai 20, samosa 30</span>}
       </div>
 
       {chips.length > 0 && (
@@ -172,7 +174,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
       <section className={chips.length ? "" : "mt-4"}>
         <div className="mb-2 flex items-center justify-between px-0.5 text-[12px] font-semibold text-muted">
           <h2>{dayHeading(selected, today)}</h2>
-          <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>
+          {loaded && <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>}
         </div>
         {tip && dayEntries.length > 0 && <CategoryTip verb="Tap" onDismiss={dismissTip} />}
         <ul key={selected} className="anim-in space-y-2">
@@ -193,7 +195,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                 <span className="truncate text-[14px] font-semibold">{e.merchant}</span>
                 <button type="button" onClick={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
                   aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
-                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">{e.category}</button>
+                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</button>
               </div>
               <div className="flex shrink-0 items-center">
                 <span className="tnum mr-0.5 text-[14px] font-bold">{inr(e.amount)}</span>

@@ -16,12 +16,12 @@ export default function EntryRow({ entry, showRaw, onCategory, onEdit }: {
         {showRaw && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--h3)" }} />}
         <div className="min-w-0">
           <div className="truncate text-[14px] font-medium">{entry.merchant}</div>
-          {showRaw && <div className="truncate text-[11.5px] text-muted">“{entry.raw}”</div>}
+          {showRaw && <div className="truncate text-[12px] text-muted">“{entry.raw}”</div>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <button type="button" onClick={onCategory} aria-label={`Category ${entry.category}. Change`}
-          className="mr-1.5 rounded-full bg-muted-bg px-2.5 py-1 text-[11.5px] font-medium">{entry.category}</button>
+          className="mr-1.5 rounded-full bg-muted-bg px-2.5 py-1 text-[12px] font-medium">{entry.category}</button>
         <span className="tnum w-[76px] text-right text-[14px] font-semibold">{inr(entry.amount)}</span>
         <button type="button" onClick={onEdit} aria-label={`Edit ${entry.merchant} ${inr(entry.amount)}`} className={action}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>

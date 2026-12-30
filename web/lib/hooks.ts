@@ -61,28 +61,88 @@ export function usePreview(text: string, day: string, today: string) {
   return text.trim() ? preview : [];
 }
 
-/** Everything the Add screen shows: the week around the selected day and that day's entries. */
-export function useWeek(today: string, selected: string) {
+// What each screen loaded last. A screen shows this at once and refreshes behind it,
+// so switching screens does not blank them. Kept in memory only.
+const saved = new Map<string, unknown>();
+let owner = 0; // goes up at sign-out, so a late reply is not kept for the next user
+
+export function forgetSaved() {
+  owner += 1;
+  saved.clear();
+}
+
+async function loadAndKeep<T>(key: string, load: () => Promise<T>) {
+  const asked = owner;
+  const value = await load();
+  if (asked === owner) saved.set(key, value);
+  return value;
+}
+
+function useSaved<T>(key: string, load: () => Promise<T>) {
   const version = useDataVersion();
-  const week = useMemo(() => weekOf(selected), [selected]);
-  const [months, setMonths] = useState<Record<string, Month>>({});
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [state, setState] = useState<{ key: string; value?: T; failed?: boolean }>({ key });
 
   useEffect(() => {
     let stale = false;
-    const ms = [...new Set(week.map(monthOf))];
-    Promise.all([
-      Promise.all(ms.map((m) => api.month(m, today))),
-      Promise.all(ms.map((m) => api.entries(`month=${m}`))),
-    ]).then(([monthData, entryData]) => {
-      if (stale) return;
-      setMonths(Object.fromEntries(monthData.map((m) => [m.month, m])));
-      setEntries(entryData.flat().sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id));
-      setLoaded(true);
-    }).catch(() => { if (!stale) setLoaded(true); });
+    loadAndKeep(key, load)
+      .then((value) => { if (!stale) setState({ key, value }); })
+      .catch(() => { if (!stale) setState((s) => ({ key, value: s.key === key ? s.value : undefined, failed: true })); });
     return () => { stale = true; };
-  }, [week, today, version]);
+    // The key names everything that load() reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version]);
+
+  const mine = state.key === key ? state : undefined;
+  const value = mine?.value ?? (saved.get(key) as T | undefined);
+  const set = (next: T) => { saved.set(key, next); setState({ key, value: next }); };
+  return { value, set, failed: !value && !!mine?.failed };
+}
+
+const monthKey = (month: string, today: string) => `month:${month}:${today}`;
+const insightsKey = (month: string, today: string) => `insights:${month}:${today}`;
+
+async function loadMonth(month: string, today: string) {
+  const [data, entries, budgets] = await Promise.all([api.month(month, today), api.entries(`month=${month}`), api.budgets()]);
+  return { data, entries, budgets };
+}
+
+async function loadInsights(month: string, today: string) {
+  const [ins, data, budgets, entries, previous] = await Promise.all([
+    api.insights(month, today), api.month(month, today), api.budgets(),
+    api.entries(`month=${month}`), api.month(shiftMonth(month, -1), today),
+  ]);
+  return { ins, data, budgets, entries, previous };
+}
+
+/** Loads this month for Month and Insights ahead of time, so the first visit is not blank either. */
+export function usePrefetch(today: string) {
+  useEffect(() => {
+    if (!today) return;
+    const month = monthOf(today);
+    loadAndKeep(monthKey(month, today), () => loadMonth(month, today)).catch(() => {});
+    loadAndKeep(insightsKey(month, today), () => loadInsights(month, today)).catch(() => {});
+  }, [today]);
+}
+
+const NO_ENTRIES: Entry[] = [];
+const NO_BUDGETS: Budgets = {};
+
+/** Everything the Add screen shows: the week around the selected day and that day's entries. */
+export function useWeek(today: string, selected: string) {
+  const week = useMemo(() => weekOf(selected), [selected]);
+  const wanted = [...new Set(week.map(monthOf))];
+  const { value, failed } = useSaved(`week:${wanted.join(",")}:${today}`, async () => {
+    const [monthData, entryData] = await Promise.all([
+      Promise.all(wanted.map((m) => api.month(m, today))),
+      Promise.all(wanted.map((m) => api.entries(`month=${m}`))),
+    ]);
+    return {
+      months: Object.fromEntries(monthData.map((m) => [m.month, m])) as Record<string, Month>,
+      entries: entryData.flat().sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id),
+    };
+  });
+  const months = useMemo(() => value?.months ?? {}, [value]);
+  const entries = value?.entries ?? NO_ENTRIES;
 
   const dailyTotals: Record<string, number> = Object.assign({}, ...Object.values(months).map((m) => m.daily_totals));
   const chips = useMemo(() => {
@@ -100,7 +160,9 @@ export function useWeek(today: string, selected: string) {
   }, [entries, today]);
 
   return {
-    week, months, entries, loaded, chips, dailyTotals,
+    week, months, entries, chips, dailyTotals,
+    // False until the first reply for these days, so no screen claims ₹0 before it knows.
+    loaded: !!value || failed,
     tier: tierFn(Object.values(dailyTotals)),
     prevWeekDay: addDays(week[0], -1),
     nextWeekDay: addDays(week[6], 1),
@@ -108,47 +170,28 @@ export function useWeek(today: string, selected: string) {
 }
 
 export function useMonthData(month: string, today: string) {
-  const version = useDataVersion();
-  const [data, setData] = useState<Month | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [budgets, setBudgets] = useState<Budgets>({});
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let stale = false;
-    setFailed(false);
-    Promise.all([api.month(month, today), api.entries(`month=${month}`), api.budgets()])
-      .then(([m, e, b]) => { if (!stale) { setData(m); setEntries(e); setBudgets(b); } })
-      .catch(() => { if (!stale) setFailed(true); });
-    return () => { stale = true; };
-  }, [month, today, version]);
-
-  // Show data only once it belongs to the month on screen, so a switch never flashes the old month.
-  return { data, entries, budgets, setBudgets, failed, ready: data?.month === month };
+  const { value, set, failed } = useSaved(monthKey(month, today), () => loadMonth(month, today));
+  return {
+    data: value?.data ?? null,
+    entries: value?.entries ?? NO_ENTRIES,
+    budgets: value?.budgets ?? NO_BUDGETS,
+    setBudgets: (budgets: Budgets) => { if (value) set({ ...value, budgets }); },
+    failed,
+    ready: !!value,
+  };
 }
 
 export function useInsightsData(month: string, today: string) {
-  const version = useDataVersion();
-  const [ins, setIns] = useState<Insights | null>(null);
-  const [data, setData] = useState<Month | null>(null);
-  const [previous, setPrevious] = useState<Month | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [budgets, setBudgets] = useState<Budgets>({});
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let stale = false;
-    setFailed(false);
-    Promise.all([
-      api.insights(month, today), api.month(month, today), api.budgets(),
-      api.entries(`month=${month}`), api.month(shiftMonth(month, -1), today),
-    ])
-      .then(([i, m, b, e, p]) => { if (!stale) { setIns(i); setData(m); setBudgets(b); setEntries(e); setPrevious(p); } })
-      .catch(() => { if (!stale) setFailed(true); });
-    return () => { stale = true; };
-  }, [month, today, version]);
-
-  return { ins, data, previous, entries, budgets, failed, ready: ins?.month === month && data?.month === month };
+  const { value, failed } = useSaved(insightsKey(month, today), () => loadInsights(month, today));
+  return {
+    ins: value?.ins ?? null,
+    data: value?.data ?? null,
+    previous: value?.previous ?? null,
+    entries: value?.entries ?? NO_ENTRIES,
+    budgets: value?.budgets ?? NO_BUDGETS,
+    failed,
+    ready: !!value,
+  };
 }
 
 export const SEARCH_LIMIT = 100; // the API returns this many matches at most

@@ -90,7 +90,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div>
           <div className="rounded-2xl border border-line bg-card p-5">
-            <div className="mb-2 grid grid-cols-7 gap-2 text-center text-[11px] text-muted">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</div>
+            <div className="mb-2 grid grid-cols-7 gap-2 text-center text-[12px] text-muted">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</div>
             <div className="grid grid-cols-7 gap-2">
               {Array.from({ length: mondayOffset(month) }, (_, i) => <span key={`b${i}`} />)}
               {Array.from({ length: daysInMonth(month) }, (_, i) => {
@@ -103,8 +103,8 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
                     aria-label={`${dayHeading(iso, today)}, ${inr(value)}`} title={`${dayHeading(iso, today)} · ${inr(value)}`}
                     className={`heat flex h-[72px] min-w-0 flex-col justify-between rounded-[10px] p-2 text-left ${iso === selected ? "heat-selected" : ""} ${future ? "heat-future" : ""}`}
                     style={future ? undefined : { background: `var(--h${t})`, color: `var(--hf${t})` }}>
-                    <span className="tnum text-[11px]">{i + 1}</span>
-                    <span className="tnum truncate text-[11.5px] font-semibold">{future ? "" : value > 0 ? inr(value) : "—"}</span>
+                    <span className="tnum text-[12px]">{i + 1}</span>
+                    <span className="tnum truncate text-[12px] font-semibold">{future ? "" : value > 0 ? inr(value) : "—"}</span>
                   </button>
                 );
               })}

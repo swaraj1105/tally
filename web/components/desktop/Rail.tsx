@@ -32,7 +32,7 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
           </span>
           <span className="text-[16px] font-bold tracking-tight">tally</span>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-muted">
+        <span className="flex items-center gap-1.5 rounded-full border border-line bg-card px-2 py-0.5 text-[12px] font-medium text-muted">
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: offline || waiting ? "#d97706" : "#16a34a" }} />
           {status}
         </span>
@@ -56,20 +56,20 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
 
       <div className="mt-auto space-y-3 pt-4">
         <div className="rounded-2xl border border-line bg-card p-3">
-          <div className="flex justify-between text-[11px] text-muted">
+          <div className="flex justify-between text-[12px] text-muted">
             <span>{monthLabel(month)}</span>
             <span className="tnum">{ready ? `${data?.days_counted}d` : ""}</span>
           </div>
           <div className="tnum mt-0.5 text-[19px] font-bold tracking-tight">{ready ? inr(data?.total ?? 0) : "–"}</div>
-          <div className="text-[10.5px] text-muted">spent this month</div>
+          <div className="text-[12px] text-muted">spent this month</div>
           {limit > 0 ? (
             <>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted-bg">
                 <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.min(100, pct)}%` }} />
               </div>
-              <div className="tnum mt-1 text-[10.5px] leading-snug text-muted">Budgeted categories: <span className="whitespace-nowrap">{inr(spent)} of {inr(limit)}</span></div>
+              <div className="tnum mt-1 text-[12px] leading-snug text-muted">Budgeted categories: <span className="whitespace-nowrap">{inr(spent)} of {inr(limit)}</span></div>
             </>
-          ) : <div className="mt-1 text-[10.5px] text-muted">No budgets set</div>}
+          ) : <div className="mt-1 text-[12px] text-muted">No budgets set</div>}
         </div>
 
         <div className="flex gap-1.5">
@@ -78,14 +78,14 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
         </div>
 
         <button type="button" onClick={onAccount} aria-label="Account" className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted-bg text-[11.5px] font-semibold">{initialsOf(email)}</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted-bg text-[12px] font-semibold">{initialsOf(email)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12.5px] font-semibold">{email.split("@")[0]}</span>
-            <span className="block truncate text-[10.5px] text-muted">{email}</span>
+            <span className="block truncate text-[12px] text-muted">{email}</span>
           </span>
         </button>
 
-        <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-muted">
+        <div className="flex items-center justify-between px-1 pt-1 text-[12px] text-muted">
           <span><kbd className="kbd">/</kbd> focus</span>
           <span><kbd className="kbd">↵</kbd> log</span>
           <span><kbd className="kbd">{mac ? "⌘Z" : "Ctrl Z"}</kbd> undo</span>

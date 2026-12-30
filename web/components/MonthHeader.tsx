@@ -22,7 +22,7 @@ export default function MonthHeader({ month, today, onChange, initials, onAccoun
       <div className="flex items-center gap-2">
         <ThemeButton className="h-9 w-9 rounded-full border border-line bg-muted-bg" />
         <button type="button" onClick={onAccount} aria-label="Account"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">{initials}</button>
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[12px] font-bold">{initials}</button>
       </div>
     </header>
   );

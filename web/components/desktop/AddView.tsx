@@ -47,10 +47,10 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
       <div className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4" aria-live="polite">
           <div>
-            <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">{longDate}</div>
+            <div className="text-[12px] font-medium uppercase tracking-[0.1em] text-muted">{longDate}</div>
             <div className="mt-1 flex items-baseline gap-3">
-              <h1 className="font-display tnum text-[48px] leading-none tracking-tight">{inr(selTotal)}</h1>
-              <span className="text-[14px] text-muted">{relativeLabel(selected, today)}, {TIER_WORDS[tier(selTotal)]}</span>
+              <h1 className="font-display tnum text-[48px] leading-none tracking-tight">{loaded ? inr(selTotal) : "–"}</h1>
+              <span className="text-[14px] text-muted">{relativeLabel(selected, today)}{loaded && `, ${TIER_WORDS[tier(selTotal)]}`}</span>
             </div>
           </div>
           {selected !== today && (
@@ -70,7 +70,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
                   aria-label={`${dayHeading(d, today)}, ${inr(value)}`} title={`${dayHeading(d, today)} · ${inr(value)}`}
                   className={`heat flex h-[74px] min-w-0 flex-col justify-between rounded-xl p-2.5 text-left ${d === selected ? "heat-selected" : ""} ${future ? "heat-future" : ""}`}
                   style={future ? undefined : { background: `var(--h${t})`, color: `var(--hf${t})` }}>
-                  <span className="flex justify-between text-[11px] font-medium"><span>{LETTERS[i]}</span><span className="tnum">{Number(d.slice(8))}</span></span>
+                  <span className="flex justify-between text-[12px] font-medium"><span>{LETTERS[i]}</span><span className="tnum">{Number(d.slice(8))}</span></span>
                   <span className="tnum truncate text-[12.5px] font-semibold">{value > 0 ? inr(value) : "—"}</span>
                 </button>
               );
@@ -90,15 +90,15 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
             {hint ? <span className="font-medium text-accent">{hint}</span> : one ? (
               <>
                 <span>Reads as <strong className="tnum text-ink">{inr(one.amount)}</strong></span><span>·</span>
-                <span className="rounded-full border border-line bg-card px-2 py-0.5 text-[11.5px] font-medium text-ink">{one.category}</span><span>·</span>
+                <span className="rounded-full border border-line bg-card px-2 py-0.5 text-[12px] font-medium text-ink">{one.category}</span><span>·</span>
                 <span className="text-ink">{one.merchant}{one.note && <span className="text-muted"> ({one.note})</span>}</span><span>·</span>
                 <span>{relativeLabel(one.day, today)}</span>
-                <span className="ml-auto rounded-full border border-line bg-card px-2 py-0.5 text-[10.5px]">{SOURCE[one.confidence]}</span>
+                <span className="ml-auto rounded-full border border-line bg-card px-2 py-0.5 text-[12px]">{SOURCE[one.confidence]}</span>
               </>
             ) : preview.length > 1 ? (
               <>
                 <span>Reads as <strong className="text-ink">{preview.length} items</strong> · <strong className="tnum text-ink">{inr(preview.reduce((n, p) => n + p.amount, 0))}</strong></span>
-                {preview.map((p, i) => <span key={i} className="rounded-full border border-line bg-card px-2 py-0.5 text-[11.5px] text-ink">{p.merchant} <span className="tnum">{inr(p.amount)}</span> · {p.category}</span>)}
+                {preview.map((p, i) => <span key={i} className="rounded-full border border-line bg-card px-2 py-0.5 text-[12px] text-ink">{p.merchant} <span className="tnum">{inr(p.amount)}</span> · {p.category}</span>)}
               </>
             ) : offline || waiting > 0 ? (
               <span className="font-medium">{offline ? "Offline. Notes you add are saved on this computer." : "Syncing saved notes."}{waiting > 0 ? ` ${waiting} waiting.` : ""}</span>
@@ -110,7 +110,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
 
         {chips.length > 0 && (
           <div className="-mt-2 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[11px] font-medium text-muted">Quick tap:</span>
+            <span className="mr-1 text-[12px] font-medium text-muted">Quick tap:</span>
             {chips.map((c) => (
               <button key={c.label} type="button" onClick={() => log(c.note)} className="tnum rounded-full border border-line bg-card px-3 py-1.5 text-[12px] font-medium hover:bg-muted-bg">{c.label}</button>
             ))}
@@ -119,8 +119,8 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
 
         <div className="pt-2">
           <div className="flex justify-between border-b border-line pb-2.5 text-[12px] text-muted">
-            <h2 className="font-medium">{dayHeading(selected, today)} · {dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</h2>
-            <span className="tnum font-semibold text-ink">{inr(selTotal)}</span>
+            <h2 className="font-medium">{dayHeading(selected, today)} {loaded && ` · ${dayEntries.length} ${dayEntries.length === 1 ? "entry" : "entries"}`}</h2>
+            {loaded && <span className="tnum font-semibold text-ink">{inr(selTotal)}</span>}
           </div>
           {tip && dayEntries.length > 0 && <div className="mt-3"><CategoryTip verb="Click" onDismiss={dismissTip} /></div>}
           {loaded && dayEntries.length === 0 ? (
@@ -162,9 +162,9 @@ function Companion({ today, selected, setSelected, onOpenMonth, onAccount, ruleC
       <div className="rounded-2xl border border-line bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
           <span className="text-[12.5px] font-semibold">{monthLabel(month)}</span>
-          <button type="button" onClick={onOpenMonth} className="text-[11.5px] font-medium text-accent hover:underline">Open Month →</button>
+          <button type="button" onClick={onOpenMonth} className="text-[12px] font-medium text-accent hover:underline">Open Month →</button>
         </div>
-        <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] text-muted">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</div>
+        <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[12px] text-muted">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</div>
         <div className="grid grid-cols-7 gap-1">
           {Array.from({ length: mondayOffset(month) }, (_, i) => <span key={`b${i}`} />)}
           {Array.from({ length: daysInMonth(month) }, (_, i) => {
@@ -174,12 +174,12 @@ function Companion({ today, selected, setSelected, onOpenMonth, onAccount, ruleC
             return (
               <button key={iso} type="button" disabled={future} onClick={() => setSelected(iso)} aria-pressed={iso === selected}
                 aria-label={`${dayHeading(iso, today)}, ${inr(daily[iso] ?? 0)}`} title={`${dayHeading(iso, today)} · ${inr(daily[iso] ?? 0)}`}
-                className={`heat tnum flex h-7 items-center justify-center rounded-md text-[10px] font-medium ${iso === selected ? "heat-selected" : ""} ${future ? "heat-future" : ""}`}
+                className={`heat tnum flex h-7 items-center justify-center rounded-md text-[12px] font-medium ${iso === selected ? "heat-selected" : ""} ${future ? "heat-future" : ""}`}
                 style={future ? undefined : { background: `var(--h${t})`, color: `var(--hf${t})` }}>{i + 1}</button>
             );
           })}
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[10px] text-muted">
+        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[12px] text-muted">
           <span>Less</span>
           <span aria-hidden className="flex gap-1">{[0, 1, 2, 3, 4].map((t) => <span key={t} className="h-3 w-3 rounded-[3px]" style={{ background: `var(--h${t})` }} />)}</span>
           <span>More</span>
@@ -189,7 +189,7 @@ function Companion({ today, selected, setSelected, onOpenMonth, onAccount, ruleC
       <div className="rounded-2xl border border-line bg-card p-4">
         <div className="flex justify-between text-[12.5px]">
           <span className="font-semibold">{month === monthOf(today) ? "Month so far" : "Month total"}</span>
-          <span className="text-[11px] text-muted">{ready ? `${data?.days_counted} days` : ""}</span>
+          <span className="text-[12px] text-muted">{ready ? `${data?.days_counted} days` : ""}</span>
         </div>
         <div className="tnum mt-3 text-[26px] font-bold tracking-tight">{inr(total)}</div>
         <div className="mt-3 space-y-2.5">
