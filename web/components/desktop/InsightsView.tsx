@@ -61,7 +61,7 @@ export default function InsightsView({ today }: { today: string }) {
       </div>
 
       {failed && <p role="alert" className="py-10 text-[13px] text-muted">Could not load insights. Check your connection and try again.</p>}
-      {ready && ins && !cat && <p className="font-display text-[28px] leading-snug text-muted">Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.</p>}
+      {ready && ins && !cat && <p data-tour="insights" className="font-display text-[28px] leading-snug text-muted">Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.</p>}
 
       {full && (
         <>
@@ -108,7 +108,7 @@ export default function InsightsView({ today }: { today: string }) {
             </section>
           </div>
 
-          <div className="mt-8 border-t border-line pt-5">
+          <div data-tour="insights" className="mt-8 border-t border-line pt-5">
             <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={counts.map((c, i) => `${c} ${TIER_NAMES[i]}`).join(", ")}>
               {counts.map((c, i) => c > 0 && <div key={i} className="h-full" style={{ width: `${(c / full.ins.days_counted) * 100}%`, background: `var(--h${i})` }} />)}
             </div>

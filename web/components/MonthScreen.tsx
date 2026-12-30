@@ -113,7 +113,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   <h2 className="text-[12px] font-semibold text-muted">Categories</h2>
                   <div className="flex items-center gap-3">
                     {filter && <button type="button" onClick={() => { setFilter(null); setShown(PAGE); }} className="text-[12px] font-semibold text-accent underline">Clear filter</button>}
-                    <button type="button" onClick={() => setBudgetSheet(true)} className="text-[12px] font-semibold underline underline-offset-2">Budgets</button>
+                    <button type="button" data-tour="budgets" onClick={() => setBudgetSheet(true)} className="text-[12px] font-semibold underline underline-offset-2">Budgets</button>
                   </div>
                 </div>
                 <div className="space-y-2.5 border border-line bg-card p-3" style={{ borderRadius: "var(--radius-card)" }}>

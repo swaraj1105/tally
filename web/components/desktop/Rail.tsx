@@ -42,7 +42,7 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
         {TABS.map((t, i) => {
           const on = screen === t.id;
           return (
-            <button key={t.id} type="button" onClick={() => onChange(t.id)} aria-current={on ? "page" : undefined}
+            <button key={t.id} data-tour={`tab-${t.id}`} type="button" onClick={() => onChange(t.id)} aria-current={on ? "page" : undefined}
               className={`flex w-full items-center justify-between rounded-[10px] border px-3 py-2 text-[13.5px] ${on ? "border-line bg-card font-semibold text-ink" : "border-transparent font-medium text-muted hover:bg-muted-bg hover:text-ink"}`}>
               <span className="flex items-center gap-2.5">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden>{t.icon}</svg>
@@ -72,7 +72,7 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
         </div>
 
         <div className="flex gap-1.5">
-          <button type="button" onClick={onBudgets} className="min-w-0 flex-1 rounded-lg bg-muted-bg px-2.5 py-1.5 text-left text-[12px] font-medium">Budgets</button>
+          <button type="button" data-tour="budgets" onClick={onBudgets} className="min-w-0 flex-1 rounded-lg bg-muted-bg px-2.5 py-1.5 text-left text-[12px] font-medium">Budgets</button>
           <ThemeButton className="w-8 rounded-lg bg-muted-bg" />
         </div>
 

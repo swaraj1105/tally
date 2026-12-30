@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { useEscape } from "@/lib/useEscape";
+import { replayTour } from "./Tour";
 
 export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
@@ -142,6 +143,9 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
           <button type="button" onClick={() => setPw({ ...pw, open: true, msg: "" })}
             className="mb-2 w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Change password</button>
         )}
+
+        <button type="button" onClick={() => { onClose(); replayTour(); }}
+          className="mb-2 w-full py-1.5 text-[12.5px] font-medium text-muted underline underline-offset-4">Replay welcome tour</button>
 
         <a href="/api/export.csv" download
           className="mb-2 block w-full rounded-xl border border-line py-2.5 text-center text-[13px] font-semibold">Download my data (CSV)</a>

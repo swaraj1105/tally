@@ -66,7 +66,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={nav}>‹</button>
           <button type="button" disabled={month >= monthOf(today)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className={nav}>›</button>
-          <button type="button" onClick={onBudgets} className="h-8 rounded-lg border border-line bg-card px-3 text-[12px] font-medium">Budgets</button>
+          <button type="button" data-tour="budgets" onClick={onBudgets} className="h-8 rounded-lg border border-line bg-card px-3 text-[12px] font-medium">Budgets</button>
         </div>
       </div>
 

@@ -28,7 +28,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
       {!ready && !failed && <div aria-busy="true" className="h-64" />}
 
       {ready && ins && !cat && (
-        <p className="mt-6 text-[16px] leading-[1.6] text-muted">
+        <p data-tour="insights" className="mt-6 text-[16px] leading-[1.6] text-muted">
           Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.
         </p>
       )}
@@ -51,7 +51,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
             </p>
           </div>
 
-          <div className="mt-8 border-t border-line pt-5">
+          <div data-tour="insights" className="mt-8 border-t border-line pt-5">
             <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full" role="img"
               aria-label={counts.map((c, i) => `${c} ${TIER_NAMES[i]}`).join(", ")}>
               {counts.map((c, i) => c > 0 && <div key={i} className="h-full" style={{ width: `${(c / ins.days_counted) * 100}%`, background: `var(--h${i})` }} />)}

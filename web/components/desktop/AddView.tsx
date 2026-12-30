@@ -77,7 +77,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
           <button type="button" disabled={week.includes(today)} onClick={() => setSelected(nextWeekDay > today ? today : nextWeekDay)} aria-label="Next week" className={arrow}>›</button>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-line bg-card focus-within:border-accent">
+        <div data-tour="note" className="overflow-hidden rounded-2xl border border-line bg-card focus-within:border-accent">
           <form onSubmit={(e) => { e.preventDefault(); log(text); }} className="flex items-center gap-3 px-5 py-4">
             <input id="note" type="text" value={text} onChange={(e) => { setText(e.target.value); setHint(""); }} autoFocus
               placeholder='Try "swiggy 486 dinner", "uber 312 yesterday", or "chai 20, samosa 30"' autoComplete="off" aria-label="What did you spend?"

@@ -101,7 +101,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
         </div>
       </section>
 
-      <form onSubmit={(e) => { e.preventDefault(); log(text); }}
+      <form data-tour="note" onSubmit={(e) => { e.preventDefault(); log(text); }}
         className="flex min-h-[52px] items-center gap-2 border-[1.5px] bg-card p-2 pl-4 focus-within:!border-accent"
         style={{ borderColor: "color-mix(in srgb, var(--ink) 27%, transparent)", borderRadius: "var(--radius-card)" }}>
         <input id="note" type="text" value={text} onChange={(e) => { setText(e.target.value); setHint(""); }}

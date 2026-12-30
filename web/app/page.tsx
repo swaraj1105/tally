@@ -12,6 +12,7 @@ import MonthView from "@/components/desktop/MonthView";
 import Rail from "@/components/desktop/Rail";
 import Splash from "@/components/Splash";
 import Toast from "@/components/Toast";
+import Tour from "@/components/Tour";
 import { useDataVersion, useDesktop, useMonthData, useToday } from "@/lib/hooks";
 import { LoggerProvider, useLogger } from "@/lib/logger";
 import InsightsScreen from "@/components/InsightsScreen";
@@ -23,7 +24,7 @@ import { paintBar } from "@/lib/theme";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
 export default function Home() {
-  const [user, setUser] = useState<{ email: string } | null | undefined>(undefined);
+  const [user, setUser] = useState<{ id?: number; email: string } | null | undefined>(undefined);
 
   const load = useCallback(async () => {
     try {
@@ -62,21 +63,21 @@ export default function Home() {
   }
   if (user === undefined) return <Splash />;
   if (user === null) return <AuthScreen onDone={load} />;
-  return <Shell email={user.email} onSignOut={async () => { await api.logout().catch(() => {}); rememberUser(null); setUser(null); }} />;
+  return <Shell userId={user.id} email={user.email} onSignOut={async () => { await api.logout().catch(() => {}); rememberUser(null); setUser(null); }} />;
 }
 
-function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+function Shell({ userId, email, onSignOut }: { userId?: number; email: string; onSignOut: () => void }) {
   const today = useToday();
   return (
     <CategoriesProvider>
       <LoggerProvider email={email} today={today}>
-        <Screens email={email} today={today} onSignOut={onSignOut} />
+        <Screens userId={userId} email={email} today={today} onSignOut={onSignOut} />
       </LoggerProvider>
     </CategoriesProvider>
   );
 }
 
-function Screens({ email, today, onSignOut }: { email: string; today: string; onSignOut: () => void }) {
+function Screens({ userId, email, today, onSignOut }: { userId?: number; email: string; today: string; onSignOut: () => void }) {
   const desktop = useDesktop();
   const version = useDataVersion();
   const { toast, undo } = useLogger();
@@ -155,6 +156,7 @@ function Screens({ email, today, onSignOut }: { email: string; today: string; on
         </>
       )}
       <Toast />
+      <Tour userId={userId} screen={screen} setScreen={setScreen} />
       {budgetsOpen && <DesktopBudgets today={today} onClose={() => setBudgetsOpen(false)} />}
       {account && <AccountSheet email={email} onClose={() => setAccount(false)} onSignOut={onSignOut} />}
     </>
