@@ -24,7 +24,10 @@ BRANDS: dict[str, str] = _group(
 
 KEYWORDS: dict[str, str] = _group(
     Food="chai tea coffee dinner lunch breakfast snacks snack bakery "
-    "biryani juice restaurant cafe canteen mess dosa idli pizza burger",
+    "biryani juice restaurant cafe canteen mess dosa idli pizza burger "
+    "samosa samosas vada vadapav pav momos poha paratha parathas thali maggi noodles "
+    "sandwich sandwiches chaat panipuri golgappa kachori pakora jalebi lassi uttapam "
+    "misal dhokla shawarma",
     Groceries="groceries grocery vegetables veggies fruits milk",
     Transport="auto metro fuel petrol diesel cab taxi bus train parking toll bike flight",
     Bills="rent wifi broadband electricity bill water gas lpg recharge postpaid insurance emi subscription",

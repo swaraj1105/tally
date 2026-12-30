@@ -209,3 +209,8 @@ def test_invalid_calendar_date_is_ignored():
 
 def test_defaults_to_real_today():
     assert parse_note("tea 40").day == date.today()
+
+
+@pytest.mark.parametrize("note", ["samosa 30", "vada pav 25", "momos 80", "poha 40", "paratha 90", "maggi 50", "lassi 60"])
+def test_common_snacks_are_food(note):
+    assert parse_note(note).category == "Food"
