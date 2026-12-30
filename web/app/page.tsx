@@ -147,11 +147,13 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
         </div>
       ) : (
         <>
-          {screen === "add" && <AddScreen {...common} selected={selected} setSelected={setSelected} />}
-          {screen === "month" && (
-            <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
-          )}
-          {screen === "insights" && <InsightsScreen {...common} ruleCount={ruleCount} />}
+          <div key={screen} className="anim-in">
+            {screen === "add" && <AddScreen {...common} selected={selected} setSelected={setSelected} />}
+            {screen === "month" && (
+              <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
+            )}
+            {screen === "insights" && <InsightsScreen {...common} ruleCount={ruleCount} />}
+          </div>
           <BottomNav screen={screen} onChange={setScreen} />
         </>
       )}

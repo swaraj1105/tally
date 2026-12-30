@@ -80,6 +80,7 @@ export const api = {
   add: (note: string, day: string, today: string, client_id?: string) =>
     call<Entry[]>("/entries/items", post({ note, day, today, client_id })),
   entries: (query: string) => call<Entry[]>(`/entries?${query}`),
+  search: (words: string) => call<Entry[]>(`/entries?q=${encodeURIComponent(words)}`),
   edit: (id: number, note: string, today: string) => call<Entry>(`/entries/${id}`, { method: "PUT", body: JSON.stringify({ note, today }) }),
   remove: (id: number) => call<void>(`/entries/${id}`, { method: "DELETE" }),
   restore: ({ day, raw, merchant, amount, category, note }: Entry) =>

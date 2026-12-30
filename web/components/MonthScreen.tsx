@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { type Category } from "@/lib/api";
-import { useMonthData } from "@/lib/hooks";
-import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
+import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
+import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
 import MonthHeader from "./MonthHeader";
+import SearchBox from "./SearchBox";
+import { useLogger } from "@/lib/logger";
+import { useSwipe } from "@/lib/useSwipe";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const PAGE = 8;
@@ -21,9 +24,23 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [shown, setShown] = useState(PAGE);
   const [dayPicked, setDayPicked] = useState(false);
   const [budgetSheet, setBudgetSheet] = useState(false);
+  const [query, setQuery] = useState("");
+  const [slide, setSlide] = useState("");
+  const search = useSearch(query);
+  const { rowClass } = useLogger();
   const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
   useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); }, [month]);
+
+  function goTo(next: string) {
+    if (next > monthOf(today) || next === month) return;
+    setSlide(next < month ? "slide-prev" : "slide-next");
+    setMonth(next);
+  }
+  const swipe = useSwipe(
+    () => { if (!search.active) goTo(shiftMonth(month, -1)); },
+    () => { if (!search.active) goTo(shiftMonth(month, 1)); },
+  );
 
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
@@ -70,7 +87,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                       </div>
                       <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
                         {list.map((e) => (
-                          <li key={e.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px]">
+                          <li key={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate font-semibold">{e.merchant}</span>
                               <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
@@ -88,15 +105,54 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
               </section>
   );
 
+  // Search covers every month. A result opens its day, where it can be edited or deleted.
+  const foundDays = [...new Set(search.entries.map((e) => e.day))];
+  const results = (
+    <section className="space-y-3" aria-live="polite">
+      {search.failed ? (
+        <p role="alert" className="py-8 text-center text-[13px] text-muted">Could not search. Check your connection and try again.</p>
+      ) : search.ready && search.entries.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-muted">Nothing matches “{query.trim()}”.</p>
+      ) : search.entries.length > 0 && (
+        <p className="tnum px-0.5 text-[12px] font-semibold text-muted">
+          {search.entries.length >= SEARCH_LIMIT ? `Newest ${SEARCH_LIMIT} matches` :
+            `${search.entries.length} ${search.entries.length === 1 ? "match" : "matches"} · ${inr(search.entries.reduce((n, e) => n + e.amount, 0))}`}
+          {" "}· tap one to open its day
+        </p>
+      )}
+      {foundDays.map((d) => (
+        <div key={d}>
+          <h3 className="mb-1.5 px-0.5 text-[11px] font-semibold text-muted">{searchHeading(d, today)}</h3>
+          <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
+            {search.entries.filter((e) => e.day === d).map((e) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => { setSelected(e.day); onAddToDay(); }} className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[12.5px]">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-semibold">{e.merchant}</span>
+                    <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
+                  </span>
+                  <span className="tnum font-bold">{inr(e.amount)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+
   return (
-    <main className="mx-auto min-h-dvh max-w-[430px] px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <MonthHeader month={month} today={today} onChange={setMonth} initials={initials} onAccount={onAccount} />
+    <main {...swipe} className="mx-auto min-h-dvh max-w-[430px] overflow-x-clip px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <MonthHeader month={month} today={today} onChange={goTo} initials={initials} onAccount={onAccount} />
+      <SearchBox value={query} onChange={setQuery} className="mb-4 rounded-xl" />
+
+      {search.active ? results : (<>
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load this month. Check your connection and try again.</p>}
       {!ready && !failed && <div aria-busy="true" className="h-64" />}
 
       {ready && data && (
-        <div className="space-y-4">
+        <div key={month} className={`space-y-4 ${slide || "anim-in"}`}>
           <section>
             <div className="flex items-baseline gap-2">
               <span className="tnum text-[36px] font-bold leading-none tracking-tight">{inr(total)}</span>
@@ -208,6 +264,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
           )}
         </div>
       )}
+      </>)}
       {budgetSheet && <BudgetsSheet budgets={budgets} onClose={() => setBudgetSheet(false)} onSaved={setBudgets} />}
     </main>
   );

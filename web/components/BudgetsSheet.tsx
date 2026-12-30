@@ -41,7 +41,7 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:flex-row" onClick={onClose}>
+    <div data-noswipe className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:flex-row" onClick={onClose}>
       <form role="dialog" aria-label="Monthly budgets" onSubmit={save} onClick={(e) => e.stopPropagation()}
         className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:anim-drawer lg:mx-0 lg:h-dvh lg:max-h-none lg:w-[400px] lg:max-w-none lg:rounded-none lg:border-l lg:border-t-0 lg:p-6">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25 lg:hidden" />

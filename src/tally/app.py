@@ -11,7 +11,7 @@ from typing import Annotated, Iterator, Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -27,6 +27,7 @@ from .security import (
 
 COOKIE = "tally_session"
 SESSION_DAYS = 7
+SEARCH_LIMIT = 100  # newest matches returned by one search
 RESET_MINUTES = 30
 
 MAX_CUSTOM_CATEGORIES = 12
@@ -478,6 +479,7 @@ def create_app(
         month: Annotated[str | None, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] = None,
         day: date | None = None,
         category: str | None = None,
+        search: Annotated[str | None, Query(alias="q", max_length=100)] = None,
     ):
         q = select(Entry).where(Entry.user_id == user.id)
         if month:
@@ -487,7 +489,12 @@ def create_app(
             q = q.where(Entry.day == day)
         if category:
             q = q.where(Entry.category == known_category(db, user, category))
-        return db.scalars(q.order_by(Entry.day.desc(), Entry.id.desc())).all()
+        q = q.order_by(Entry.day.desc(), Entry.id.desc())
+        if search is not None:
+            for word in search.split():
+                q = q.where(_matches(word))
+            q = q.limit(SEARCH_LIMIT)
+        return db.scalars(q).all()
 
     @app.delete("/entries/{entry_id}", status_code=204)
     def delete_entry(entry_id: int, db: DB, user: Me):
@@ -712,6 +719,16 @@ def create_app(
         )
 
     return app
+
+
+def _matches(word: str):
+    """An entry matches a searched word by its name, note, typed text, category or exact amount."""
+    # autoescape: a typed % or _ is looked for as it is, not treated as a wildcard.
+    found = [c.icontains(word, autoescape=True) for c in (Entry.merchant, Entry.note, Entry.raw, Entry.category)]
+    number = word.lstrip("₹").replace(",", "")
+    if re.fullmatch(r"[0-9]{1,8}", number):
+        found.append(Entry.amount == int(number))
+    return or_(*found)
 
 
 def _safe_cell(value: str) -> str:

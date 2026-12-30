@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { fromIso, inr, monthLabel, monthOf } from "@/lib/format";
+import { fromIso, inr, monthLabel, monthOf, shiftMonth } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import { useInsightsData } from "@/lib/hooks";
 import { budgetWarnings, TIER_NAMES, tierCounts } from "@/lib/insights";
 import MonthHeader from "./MonthHeader";
+import { useSwipe } from "@/lib/useSwipe";
 
 type Row = { name: string; amount: number };
 
@@ -38,6 +39,13 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
   const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(today));
   const { ins, data, entries, budgets, failed, ready } = useInsightsData(month, today);
+  const [slide, setSlide] = useState("");
+  function goTo(next: string) {
+    if (next > monthOf(today) || next === month) return;
+    setSlide(next < month ? "slide-prev" : "slide-next");
+    setMonth(next);
+  }
+  const swipe = useSwipe(() => goTo(shiftMonth(month, -1)), () => goTo(shiftMonth(month, 1)));
   const name = monthLabel(month).split(" ")[0];
   const counts = ready && data ? tierCounts(data) : [0, 0, 0, 0, 0];
   const budgetLines = ready && data ? budgetWarnings(data, budgets, CATEGORIES, today) : [];
@@ -55,12 +63,13 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
   const topMerchants = [...byMerchant.values()].sort((a, b) => b.amount - a.amount).slice(0, 5);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[430px] px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <MonthHeader month={month} today={today} onChange={setMonth} initials={initials} onAccount={onAccount} subtitle="Insights" />
+    <main {...swipe} className="mx-auto min-h-dvh max-w-[430px] overflow-x-clip px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <MonthHeader month={month} today={today} onChange={goTo} initials={initials} onAccount={onAccount} subtitle="Insights" />
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load insights. Check your connection and try again.</p>}
       {!ready && !failed && <div aria-busy="true" className="h-64" />}
 
+      <div key={month} className={ready ? slide || "anim-in" : ""}>
       {ready && ins && !cat && (
         <p data-tour="insights" className="mt-6 text-[16px] leading-[1.6] text-muted">
           Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.
@@ -99,6 +108,8 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
           </div>
         </>
       )}
+
+      </div>
 
       {ruleCount !== null && ruleCount > 0 && (
         <button type="button" onClick={onAccount} className="mt-8 text-left text-[12px] font-medium text-muted underline underline-offset-4">

@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { type Category } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
-import { dayHeading, daysInMonth, inr, mondayOffset, monthLabel, monthOf, relativeLabel, shiftMonth, tierLegend, tierFn } from "@/lib/format";
-import { useMonthData } from "@/lib/hooks";
+import { dayHeading, daysInMonth, inr, mondayOffset, monthLabel, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn } from "@/lib/format";
+import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "../CategoryPicker";
 import EditForm from "../EditForm";
+import SearchBox from "../SearchBox";
 import EntryRow from "./EntryRow";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -24,6 +25,8 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const [editing, setEditing] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [hint, setHint] = useState("");
+  const [query, setQuery] = useState("");
+  const search = useSearch(query);
   const { log } = useLogger();
   const { names } = useCategories();
   const { data, entries, failed, ready } = useMonthData(month, today);
@@ -47,9 +50,12 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
     setShown(PAGE);
   }
 
-  const visible = ready ? entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked)) : [];
+  // While searching, the list shows matches from every month in place of this month's days.
+  const inMonthList = ready ? entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked)) : [];
+  const visible = search.active ? search.entries : inMonthList;
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
-  const pickingEntry = entries.find((e) => e.id === picking) ?? null;
+  const limit = search.active ? days.length : shown;
+  const pickingEntry = visible.find((e) => e.id === picking) ?? null;
   // Quick logging goes to the selected day when it is in the month on screen, otherwise to today.
   const logDay = monthOf(selected) === month && selected <= today ? selected : today;
 
@@ -72,6 +78,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <SearchBox value={query} onChange={setQuery} className="w-[230px] rounded-lg !py-0 [&_input]:py-1.5" />
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={nav}>‹</button>
           <button type="button" disabled={month >= monthOf(today)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className={nav}>›</button>
           <button type="button" data-tour="budgets" onClick={onBudgets} className="h-8 rounded-lg border border-line bg-card px-3 text-[12px] font-medium">Budgets</button>
@@ -129,20 +136,28 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
           </form>
           {hint && <p role="alert" className="mt-1.5 px-1 text-[12px] font-medium text-accent">{hint}</p>}
 
-          {picked && (
+          {search.active && (
+            <p aria-live="polite" className="tnum mt-4 text-[12px] font-medium text-muted">
+              {search.failed ? "Could not search. Check your connection and try again." : !search.ready && !visible.length ? "Searching…" :
+                !visible.length ? `Nothing matches “${query.trim()}”.` :
+                visible.length >= SEARCH_LIMIT ? `Newest ${SEARCH_LIMIT} matches, from every month` :
+                `${visible.length} ${visible.length === 1 ? "match" : "matches"} from every month · ${inr(visible.reduce((n, e) => n + e.amount, 0))}`}
+            </p>
+          )}
+          {!search.active && picked && (
             <div className="mt-4 flex items-center justify-between gap-3 text-[12px]">
               <span className="font-medium text-muted">Showing one day</span>
               <button type="button" onClick={() => setDayPicked(false)} className="font-semibold text-accent underline underline-offset-2">Show whole month</button>
             </div>
           )}
-          {ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">{picked ? `Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.` : "Nothing logged in this month."}</p>}
+          {!search.active && ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">{picked ? `Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.` : "Nothing logged in this month."}</p>}
           <div className="mt-4 space-y-5">
-            {days.slice(0, shown).map((d) => {
+            {days.slice(0, limit).map((d) => {
               const list = visible.filter((e) => e.day === d);
               return (
                 <section key={d}>
                   <div className="flex justify-between border-b border-line pb-2 text-[12px] text-muted">
-                    <h2 className="font-medium">{dayHeading(d, today)}</h2>
+                    <h2 className="font-medium">{searchHeading(d, today)}</h2>
                     <span className="tnum">{inr(list.reduce((n, e) => n + e.amount, 0))}</span>
                   </div>
                   <ul className="divide-y divide-line">
@@ -155,7 +170,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
                 </section>
               );
             })}
-            {days.length > shown && <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full rounded-xl border border-line py-2.5 text-[12.5px] font-semibold">Show earlier days</button>}
+            {days.length > limit && <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full rounded-xl border border-line py-2.5 text-[12.5px] font-semibold">Show earlier days</button>}
           </div>
         </div>
       </div>
