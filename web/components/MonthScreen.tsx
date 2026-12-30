@@ -60,6 +60,8 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
           {data.entry_count === 0 ? (
             <p className="border border-dashed border-line p-6 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>
               Nothing logged in this month.{isCurrent && " Add a note and the calendar fills in."}
+              <button type="button" data-tour="budgets" onClick={() => setBudgetSheet(true)}
+                className="mx-auto mt-3 block rounded-xl border border-line bg-card px-4 py-2 text-[12.5px] font-semibold text-ink">Budgets</button>
             </p>
           ) : (
             <>
