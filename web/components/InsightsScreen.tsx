@@ -7,18 +7,52 @@ import { useInsightsData } from "@/lib/hooks";
 import { budgetWarnings, TIER_NAMES, tierCounts } from "@/lib/insights";
 import MonthHeader from "./MonthHeader";
 
+type Row = { name: string; amount: number };
+
+/** Each bar is a share of the month's total, so a longer bar always means more money. */
+function Bars({ title, rows, total }: { title: string; rows: Row[]; total: number }) {
+  if (!total || rows.length === 0) return null;
+  return (
+    <section className="mt-8 border-t border-line pt-5">
+      <h2 className="mb-3 text-[13px] font-semibold text-muted">{title}</h2>
+      <ul className="space-y-3">
+        {rows.map((r) => (
+          <li key={r.name}>
+            <div className="mb-1 flex justify-between gap-3 text-[13px]">
+              <span className="min-w-0 truncate font-semibold">{r.name} <span className="tnum ml-1 font-normal text-muted">{Math.round((r.amount * 100) / total)}%</span></span>
+              <span className="tnum font-bold">{inr(r.amount)}</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted-bg">
+              <div className="h-full rounded-full" style={{ width: `${(r.amount * 100) / total}%`, background: "var(--h3)" }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function InsightsScreen({ today, initials, onAccount, ruleCount }: {
   today: string; initials: string; onAccount: () => void; ruleCount: number | null;
 }) {
   const { names: CATEGORIES } = useCategories();
   const [month, setMonth] = useState(monthOf(today));
-  const { ins, data, budgets, failed, ready } = useInsightsData(month, today);
+  const { ins, data, entries, budgets, failed, ready } = useInsightsData(month, today);
   const name = monthLabel(month).split(" ")[0];
   const counts = ready && data ? tierCounts(data) : [0, 0, 0, 0, 0];
   const budgetLines = ready && data ? budgetWarnings(data, budgets, CATEGORIES, today) : [];
 
   const cat = ready ? ins?.top_category : null;
   const dayName = (iso: string) => fromIso(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+
+  const topCategories = CATEGORIES.map((c) => ({ name: c, amount: (ready && data?.category_totals[c]) || 0 }))
+    .filter((c) => c.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const byMerchant = new Map<string, Row>();
+  for (const e of ready ? entries : []) {
+    const key = e.merchant.toLowerCase();
+    byMerchant.set(key, { name: e.merchant, amount: (byMerchant.get(key)?.amount ?? 0) + e.amount });
+  }
+  const topMerchants = [...byMerchant.values()].sort((a, b) => b.amount - a.amount).slice(0, 5);
 
   return (
     <main className="mx-auto min-h-dvh max-w-[430px] px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -50,6 +84,9 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
               {ins.days_counted > 0 && <>; you had <strong>{ins.no_spend_days} no-spend {ins.no_spend_days === 1 ? "day" : "days"}</strong></>}.
             </p>
           </div>
+
+          <Bars title="Top categories" rows={topCategories} total={data?.total ?? 0} />
+          <Bars title="Top merchants" rows={topMerchants} total={data?.total ?? 0} />
 
           <div data-tour="insights" className="mt-8 border-t border-line pt-5">
             <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full" role="img"

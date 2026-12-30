@@ -7,6 +7,7 @@ import { dayHeading, daysInMonth, fromIso, inr, mondayOffset, monthLabel, monthO
 import { useMonthData, usePreview, useWeek } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "../CategoryPicker";
+import CategoryTip, { useCategoryTip } from "../CategoryTip";
 import EditForm from "../EditForm";
 import EntryRow from "./EntryRow";
 
@@ -24,6 +25,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
   const { log: save, offline, waiting } = useLogger();
   const { week, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const preview = usePreview(text, selected, today);
+  const [tip, dismissTip] = useCategoryTip();
 
   async function log(note: string) {
     setHint("");
@@ -120,6 +122,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
             <h2 className="font-medium">{dayHeading(selected, today)} · {dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</h2>
             <span className="tnum font-semibold text-ink">{inr(selTotal)}</span>
           </div>
+          {tip && dayEntries.length > 0 && <div className="mt-3"><CategoryTip verb="Click" onDismiss={dismissTip} /></div>}
           {loaded && dayEntries.length === 0 ? (
             <p className="py-12 text-center text-[13.5px] text-muted">Nothing logged for {relativeLabel(selected, today)}. Type a note above to add the first one.</p>
           ) : (
@@ -127,7 +130,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
               {dayEntries.map((e) => editing === e.id ? (
                 <li key={e.id} className="py-2"><div className="rounded-xl border border-accent bg-card p-2"><EditForm entry={e} today={today} onDone={() => setEditing(null)} /></div></li>
               ) : (
-                <EntryRow key={e.id} entry={e} showRaw onCategory={() => setPicking(e.id)} onEdit={() => setEditing(e.id)} />
+                <EntryRow key={e.id} entry={e} showRaw onCategory={() => { dismissTip(); setPicking(e.id); }} onEdit={() => setEditing(e.id)} />
               ))}
             </ul>
           )}

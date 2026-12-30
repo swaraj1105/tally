@@ -6,6 +6,7 @@ import { dayHeading, inr, monthOf, relativeLabel, relativeShort, TIER_WORDS } fr
 import { usePreview, useWeek } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "./CategoryPicker";
+import CategoryTip, { useCategoryTip } from "./CategoryTip";
 import EditForm from "./EditForm";
 import ThemeButton from "./ThemeButton";
 
@@ -21,6 +22,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const { log: save, remove, offline, waiting } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const preview = usePreview(text, selected, today);
+  const [tip, dismissTip] = useCategoryTip();
 
   const thisWeek = week.includes(today);
   const weekTitle = thisWeek ? "This week" : `${relativeShort(week[0])} to ${relativeShort(week[6])}`;
@@ -159,6 +161,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           <h2>{dayHeading(selected, today)}</h2>
           <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>
         </div>
+        {tip && dayEntries.length > 0 && <CategoryTip verb="Tap" onDismiss={dismissTip} />}
         <ul className="space-y-2">
           {loaded && dayEntries.length === 0 && (
             <li className="border border-dashed border-line p-6 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>
@@ -175,7 +178,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
               style={{ borderRadius: "var(--radius-card)" }}>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-[14px] font-semibold">{e.merchant}</span>
-                <button type="button" onClick={() => setPopover(popover === e.id ? null : e.id)}
+                <button type="button" onClick={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
                   aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
                   className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[11px] font-semibold text-muted">{e.category}</button>
               </div>
