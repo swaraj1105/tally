@@ -120,7 +120,13 @@ def _extract_date(text: str, today: date) -> tuple[date | None, str]:
     return None, text
 
 
+MAX_AMOUNT = 10_000_000  # one crore, the most a single entry can be
+
+
 def _rupees(value: Decimal) -> int:
+    # Anything over the limit is reported as just over it; rounding an enormous number would crash.
+    if value > MAX_AMOUNT:
+        return MAX_AMOUNT + 1
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 

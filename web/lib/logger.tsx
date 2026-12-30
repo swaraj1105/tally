@@ -74,7 +74,7 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
     setWaiting(pendingFor(email).length);
     if (synced + dropped === 0) return;
     showToast({
-      text: synced ? `Synced ${synced} ${synced === 1 ? "note" : "notes"} from this phone` : "A saved note had no amount and was removed",
+      text: synced ? `Synced ${synced} ${synced === 1 ? "note" : "notes"} from this phone` : "A note saved on this phone could not be read and was removed",
     });
   }, [email, showToast]);
 

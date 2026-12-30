@@ -48,3 +48,24 @@ def test_amounts(note, amounts):
 
 def test_a_count_is_not_taken_as_the_name():
     assert [p.merchant for p in parse_many("2 samosa 30", today=NOW)] == ["Samosa"]
+
+
+@pytest.mark.parametrize("note", [
+    "chai 99999999999", "chai " + "9" * 40, "chai 20000k", "chai 20, car 10000001",
+])
+def test_amounts_over_the_limit_save_nothing(client, auth, note):
+    # The single-entry path reads only the first item of a list, so a list goes to the other one only.
+    paths = ["/entries/items"] if "," in note else ["/entries", "/entries/items"]
+    for path in paths:
+        r = client.post(path, json={"note": note}, headers=auth)
+        assert r.status_code == 422 and "at most" in r.json()["detail"]
+    assert client.get("/entries", headers=auth).json() == []
+    assert client.post("/parse/items", json={"note": note}, headers=auth).status_code == 200
+
+
+def test_the_limit_itself_is_allowed_and_an_edit_cannot_pass_it(client, auth):
+    r = client.post("/entries", json={"note": "house 1,00,00,000"}, headers=auth)
+    assert r.status_code == 201 and r.json()["amount"] == 10_000_000
+    url = f"/entries/{r.json()['id']}"
+    assert client.put(url, json={"note": "house 10000001"}, headers=auth).status_code == 422
+    assert client.get("/entries", headers=auth).json()[0]["amount"] == 10_000_000
