@@ -144,14 +144,19 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   })}
                 </div>
                 <div className="mt-3 border-t border-line pt-2.5">
-                  <div className="flex items-center justify-between text-[10px] font-semibold text-muted">
+                  <div className="flex justify-between px-0.5 text-[12px] font-semibold text-muted">
                     <span>Less</span>
-                    <div className="flex items-center gap-1.5" aria-hidden>
-                      {[0, 1, 2, 3, 4].map((t) => <span key={t} className="h-4 w-4 border border-line" style={{ background: `var(--h${t})`, borderRadius: 4 }} />)}
-                    </div>
                     <span>More</span>
                   </div>
-                  <div className="tnum mt-1 grid grid-cols-5 gap-1 text-center text-[9px] text-muted">{legend.map((r, i) => <span key={i}>{r}</span>)}</div>
+                  {/* Each amount sits under the colour it explains. */}
+                  <div className="mt-1.5 grid grid-cols-5 gap-1">
+                    {legend.map((label, t) => (
+                      <span key={t} className="flex flex-col items-center gap-1">
+                        <span aria-hidden className="h-8 w-8 rounded-lg border border-line" style={{ background: `var(--h${t})` }} />
+                        <span className="tnum whitespace-nowrap text-[12px]">{label}</span>
+                      </span>
+                    ))}
+                  </div>
                 </div>
                 {inMonth && selected <= today && (
                   <button type="button" onClick={onAddToDay}

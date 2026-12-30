@@ -103,7 +103,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
                 );
               })}
             </div>
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-[10.5px] text-muted">
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-[12px] text-muted">
               <span>Less</span>
               <span className="tnum flex flex-wrap justify-center gap-x-3 gap-y-1">
                 {legend.map((label, t) => <span key={t} className="flex items-center gap-1"><span aria-hidden className="h-3 w-3 rounded-[3px]" style={{ background: `var(--h${t})` }} />{label}</span>)}
