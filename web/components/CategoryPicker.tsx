@@ -5,16 +5,18 @@ import { api, type Category, type Entry } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { useLogger } from "@/lib/logger";
 import { useEscape } from "@/lib/useEscape";
+import { SheetHandle, useSheet } from "@/lib/motion";
 
 /** "Always file this merchant under…": a bottom sheet on a phone, a dialog on a desktop. */
 export default function CategoryPicker({ entry, onClose }: { entry: Entry; onClose: () => void }) {
-  useEscape(onClose);
+  const { closing, close, drag, handle } = useSheet(onClose);
+  useEscape(close);
   const { names, add } = useCategories();
   const { showToast } = useLogger();
   const [newCat, setNewCat] = useState<{ text: string; error: string } | null>(null);
 
   async function teach(category: Category) {
-    onClose();
+    close();
     await api.setCategory(entry.id, category);
     showToast({ text: `${entry.merchant} is now ${category}` });
   }
@@ -30,10 +32,10 @@ export default function CategoryPicker({ entry, onClose }: { entry: Entry; onClo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:items-center lg:justify-center" onClick={onClose}>
+    <div className={`backdrop fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:items-center lg:justify-center ${closing ? "closing" : ""}`} onClick={close}>
       <div role="dialog" aria-label={`Category for ${entry.merchant}`} onClick={(ev) => ev.stopPropagation()}
-        className="anim-in mx-auto max-h-[80dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:rounded-[20px] lg:border">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25 lg:hidden" />
+        style={drag} className="sheet mx-auto max-h-[80dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:rounded-[20px] lg:border">
+        <SheetHandle {...handle} />
         <h2 className="mb-3 text-[15px] font-bold">Always file {entry.merchant} under</h2>
         <div className="grid grid-cols-2 gap-1.5">
           {names.map((c) => (

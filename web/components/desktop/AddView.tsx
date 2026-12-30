@@ -5,6 +5,7 @@ import { type Parsed } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { dayHeading, daysInMonth, fromIso, inr, mondayOffset, monthLabel, monthOf, relativeLabel, TIER_WORDS } from "@/lib/format";
 import { useMonthData, usePreview, useWeek } from "@/lib/hooks";
+import { useCountUp } from "@/lib/motion";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "../CategoryPicker";
 import CategoryTip, { useCategoryTip } from "../CategoryTip";
@@ -36,6 +37,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
   }
 
   const selTotal = dailyTotals[selected] ?? 0;
+  const shownTotal = useCountUp(selTotal, loaded ? selected : "");
   const dayEntries = entries.filter((e) => e.day === selected);
   const pickingEntry = entries.find((e) => e.id === picking) ?? null;
   const longDate = fromIso(selected).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -49,7 +51,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
           <div>
             <div className="text-[12px] font-medium uppercase tracking-[0.1em] text-muted">{longDate}</div>
             <div className="mt-1 flex items-baseline gap-3">
-              <h1 className="font-display tnum text-[48px] leading-none tracking-tight">{loaded ? inr(selTotal) : "–"}</h1>
+              <h1 className="font-display tnum text-[48px] leading-none tracking-tight">{loaded ? inr(shownTotal) : "–"}</h1>
               <span className="text-[14px] text-muted">{relativeLabel(selected, today)}{loaded && `, ${TIER_WORDS[tier(selTotal)]}`}</span>
             </div>
           </div>

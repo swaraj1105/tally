@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { useEscape } from "@/lib/useEscape";
+import { SheetHandle, useSheet } from "@/lib/motion";
 import { replayTour } from "./Tour";
 
 export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
 }) {
-  useEscape(onClose);
+  const { closing, close, drag, handle } = useSheet(onClose);
+  useEscape(close);
   const { categories, add: addCategory, remove: removeCategory } = useCategories();
   const [catName, setCatName] = useState("");
   const [catMsg, setCatMsg] = useState("");
@@ -74,16 +76,16 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
   const input = "w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus-visible:border-accent";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:items-center lg:justify-center" onClick={onClose}>
+    <div className={`backdrop fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:items-center lg:justify-center ${closing ? "closing" : ""}`} onClick={close}>
       <div role="dialog" aria-label="Account" onClick={(e) => e.stopPropagation()}
-        className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:max-w-[480px] lg:rounded-[20px] lg:border">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25 lg:hidden" />
+        style={drag} className="sheet mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:max-w-[480px] lg:rounded-[20px] lg:border">
+        <SheetHandle {...handle} />
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[12px] text-muted">Signed in as</div>
             <div className="truncate text-[14px] font-bold">{email}</div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="px-2 text-[22px] leading-none text-muted">×</button>
+          <button type="button" onClick={close} aria-label="Close" className="px-2 text-[22px] leading-none text-muted">×</button>
         </div>
 
         <h2 className="mb-2 text-[12px] font-semibold text-muted">Merchants you taught Tally</h2>

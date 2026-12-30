@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Entry } from "@/lib/api";
 import { dayHeading, inr, monthOf, relativeLabel, relativeShort, TIER_WORDS } from "@/lib/format";
 import { usePreview, useWeek } from "@/lib/hooks";
+import { useCountUp } from "@/lib/motion";
 import { useLogger } from "@/lib/logger";
 import { useSwipe } from "@/lib/useSwipe";
 import CategoryPicker from "./CategoryPicker";
@@ -52,6 +53,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
 
   const selTotal = dailyTotals[selected] ?? 0;
   const selTier = tier(selTotal);
+  const shownTotal = useCountUp(selTotal, loaded ? selected : "");
   const dailyAvg = months[monthOf(today)]?.daily_avg ?? 0;
   const picking: Entry | null = entries.find((x) => x.id === popover) ?? null;
   const dayEntries = entries.filter((e) => e.day === selected);
@@ -83,11 +85,11 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           const future = d > today;
           const isSel = d === selected;
           return (
-            <button key={d} type="button" disabled={future} onClick={() => setSelected(d)}
+            <button key={d} type="button" data-nopress disabled={future} onClick={() => setSelected(d)}
               aria-pressed={isSel} aria-label={`${dayHeading(d, today)}, ${inr(dailyTotals[d] ?? 0)}`}
               className="flex flex-col items-center gap-1 disabled:cursor-default">
               <span className={`text-[12px] font-semibold ${isSel ? "text-ink" : "text-muted"}`}>{WEEK_LETTERS[i]}</span>
-              <span className="tnum flex h-10 w-full items-center justify-center text-[13px] font-bold transition-transform active:scale-95"
+              <span className="tnum flex h-10 w-full items-center justify-center text-[13px] font-bold transition-[transform,scale,background-color,color] duration-300 motion-reduce:transition-none active:scale-95"
                 style={{
                   background: future ? "transparent" : `var(--h${t})`,
                   color: `var(--hf${t})`,
@@ -106,7 +108,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
       <section className="mb-4" aria-live="polite">
         <div className="flex flex-wrap items-baseline gap-2.5">
           {loaded ? (
-            <div className="tnum text-[40px] font-bold leading-none tracking-tight">{inr(selTotal)}</div>
+            <div className="tnum text-[40px] font-bold leading-none tracking-tight">{inr(shownTotal)}</div>
           ) : <div role="status" aria-label="Loading" className="h-10 w-28 rounded-xl bg-muted-bg motion-safe:animate-pulse" />}
           {dailyAvg > 0 && (
             <span className="tnum rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">vs {inr(dailyAvg)} avg</span>
@@ -125,7 +127,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           placeholder="chai 20" autoComplete="off" autoCapitalize="none" enterKeyHint="done" aria-label="What did you spend?"
           className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-muted" />
         <button type="submit" aria-label="Log entry"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-accent-ink transition-transform active:scale-95">↵</button>
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-[15px] font-bold text-accent-ink transition-[transform,scale,background-color,color] duration-300 motion-reduce:transition-none active:scale-95">↵</button>
       </form>
 
       <div className="mt-1.5 flex min-h-[22px] items-center gap-1.5 px-1 text-[12px] text-muted" aria-live="polite">
@@ -166,7 +168,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
         <div className="mb-4 mt-2 flex items-center gap-1.5 overflow-x-auto pb-1">
           {chips.map((c) => (
             <button key={c.label} type="button" onClick={() => log(c.note)}
-              className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-transform active:scale-95">{c.label}</button>
+              className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-[transform,scale,background-color,color] duration-300 motion-reduce:transition-none active:scale-95">{c.label}</button>
           ))}
         </div>
       )}

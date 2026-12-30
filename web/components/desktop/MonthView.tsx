@@ -151,7 +151,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
             </div>
           )}
           {!search.active && ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">{picked ? `Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.` : "Nothing logged in this month."}</p>}
-          <div className="mt-4 space-y-5">
+          <div key={picked ?? "all"} className="swap-in mt-4 space-y-5">
             {days.slice(0, limit).map((d) => {
               const list = visible.filter((e) => e.day === d);
               return (

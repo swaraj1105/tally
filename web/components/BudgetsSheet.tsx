@@ -5,11 +5,13 @@ import { api, type Budgets, type Category } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { inr } from "@/lib/format";
 import { useEscape } from "@/lib/useEscape";
+import { SheetHandle, useSheet } from "@/lib/motion";
 
 export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
   budgets: Budgets; spent?: Record<string, number>; onClose: () => void; onSaved: (b: Budgets) => void;
 }) {
-  useEscape(onClose);
+  const { closing, close, drag, handle } = useSheet(onClose);
+  useEscape(close);
   const { names: CATEGORIES } = useCategories();
   const [values, setValues] = useState<Record<Category, string>>(
     () => Object.fromEntries(CATEGORIES.map((c) => [c, budgets[c] ? String(budgets[c]) : ""])));
@@ -33,7 +35,7 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
         if (next[c]) await api.setBudget(c, next[c]!); else await api.removeBudget(c);
       }
       onSaved(next);
-      onClose();
+      close();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save. Try again.");
       setBusy(false);
@@ -41,10 +43,10 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
   }
 
   return (
-    <div data-noswipe className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:flex-row" onClick={onClose}>
+    <div data-noswipe className={`backdrop fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:flex-row ${closing ? "closing" : ""}`} onClick={close}>
       <form role="dialog" aria-label="Monthly budgets" onSubmit={save} onClick={(e) => e.stopPropagation()}
-        className="anim-in mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:anim-drawer lg:mx-0 lg:h-dvh lg:max-h-none lg:w-[400px] lg:max-w-none lg:rounded-none lg:border-l lg:border-t-0 lg:p-6">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink opacity-25 lg:hidden" />
+        style={drag} className="sheet mx-auto max-h-[92dvh] w-full max-w-[430px] overflow-y-auto rounded-t-[28px] border-t border-line bg-card p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:anim-drawer lg:mx-0 lg:h-dvh lg:max-h-none lg:w-[400px] lg:max-w-none lg:rounded-none lg:border-l lg:border-t-0 lg:p-6">
+        <SheetHandle {...handle} />
         <h2 className="text-[17px] font-bold">Monthly budgets</h2>
         <p className="mb-4 mt-1 text-[12.5px] text-muted">Set a limit per category. Leave it blank for no limit.</p>
         <div className="space-y-2.5">
@@ -74,7 +76,7 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
         {error && <p role="alert" className="mt-3 text-[12.5px] font-medium text-accent">{error}</p>}
         <div className="mt-5 flex gap-2">
           <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-accent py-3 text-[13.5px] font-bold text-accent-ink disabled:opacity-60">{busy ? "Saving…" : "Save budgets"}</button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-line px-5 text-[13.5px] font-semibold">Cancel</button>
+          <button type="button" onClick={close} className="rounded-xl border border-line px-5 text-[13.5px] font-semibold">Cancel</button>
         </div>
       </form>
     </div>

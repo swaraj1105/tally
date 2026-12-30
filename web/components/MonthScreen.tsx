@@ -68,7 +68,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
 
   // Sits under the calendar while a day is picked, so the result of the tap is in view.
   const entryList = (
-              <section className="space-y-3 pt-1">
+              <section key={picked ?? "all"} className="swap-in space-y-3 pt-1">
                 {picked && (
                   <div className="flex items-center justify-between gap-3 px-0.5 text-[12px]">
                     <span className="font-semibold text-muted">Showing one day</span>
