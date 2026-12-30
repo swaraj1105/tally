@@ -148,8 +148,8 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
       {chips.length > 0 && (
         <div className="mb-4 mt-2 flex items-center gap-1.5 overflow-x-auto pb-1">
           {chips.map((c) => (
-            <button key={c} type="button" onClick={() => log(c)}
-              className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-transform active:scale-95">{c}</button>
+            <button key={c.label} type="button" onClick={() => log(c.note)}
+              className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-transform active:scale-95">{c.label}</button>
           ))}
         </div>
       )}

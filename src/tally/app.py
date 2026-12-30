@@ -497,7 +497,11 @@ def create_app(
 
     @app.put("/entries/{entry_id}", response_model=EntryOut)
     def edit_entry(entry_id: int, body: NoteIn, db: DB, user: Me):
-        """Replace an entry by re-reading a new note. The entry keeps its day unless the note names one."""
+        """Replace an entry by re-reading a new note.
+
+        The entry keeps its day unless the note names one, and keeps its category unless
+        the note names one or changes the merchant.
+        """
         entry = own_entry(db, user, entry_id)
         parsed = parse_note(
             body.note, today=body.today, default_day=entry.day, **note_context(db, user)
@@ -505,8 +509,11 @@ def create_app(
         if parsed is None:
             raise HTTPException(422, 'Add an amount, for example "chai 20".')
         check_amounts(parsed)
+        # The edit box does not repeat the category, so a fresh guess must not replace it.
+        if parsed.confidence == "named" or parsed.merchant.lower() != entry.merchant.lower():
+            entry.category = parsed.category
         entry.day, entry.raw, entry.merchant = parsed.day, parsed.raw, parsed.merchant
-        entry.amount, entry.category, entry.note = parsed.amount, parsed.category, parsed.note
+        entry.amount, entry.note = parsed.amount, parsed.note
         db.commit()
         return entry
 

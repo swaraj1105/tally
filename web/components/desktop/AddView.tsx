@@ -110,7 +110,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
           <div className="-mt-2 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-[11px] font-medium text-muted">Quick tap:</span>
             {chips.map((c) => (
-              <button key={c} type="button" onClick={() => log(c)} className="tnum rounded-full border border-line bg-card px-3 py-1.5 text-[12px] font-medium hover:bg-muted-bg">{c}</button>
+              <button key={c.label} type="button" onClick={() => log(c.note)} className="tnum rounded-full border border-line bg-card px-3 py-1.5 text-[12px] font-medium hover:bg-muted-bg">{c.label}</button>
             ))}
           </div>
         )}

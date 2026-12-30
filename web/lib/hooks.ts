@@ -87,11 +87,14 @@ export function useWeek(today: string, selected: string) {
   const dailyTotals: Record<string, number> = Object.assign({}, ...Object.values(months).map((m) => m.daily_totals));
   const chips = useMemo(() => {
     // Rebuilt from the parsed entry, so a chip never carries an old date with it.
-    const seen: string[] = [];
+    const seen: { label: string; note: string }[] = [];
     for (const e of entries) {
       if (e.day > today) continue;
-      const chip = [e.merchant.toLowerCase(), e.amount, e.note].filter(Boolean).join(" ");
-      if (!seen.includes(chip)) seen.push(chip);
+      const label = [e.merchant.toLowerCase(), e.amount, e.note].filter(Boolean).join(" ");
+      if (seen.some((c) => c.label === label)) continue;
+      // The note also names the category, so it is saved as before. Not twice, or it would become the merchant.
+      const named = ` ${label.toLowerCase()} `.includes(` ${e.category.toLowerCase()} `);
+      seen.push({ label, note: named ? label : `${label} ${e.category}` });
     }
     return seen.slice(0, 4);
   }, [entries, today]);

@@ -1,3 +1,6 @@
+import pytest
+
+
 def add(client, auth, note, **extra):
     return client.post("/entries", json={"note": note, "today": "2026-12-27", **extra}, headers=auth)
 
@@ -55,3 +58,21 @@ def test_cannot_edit_someone_elses_entry(client, make_user):
 def test_edit_missing_entry_and_signed_out(client, auth):
     assert put(client, auth, 999, "uber 1").status_code == 404
     assert client.put("/entries/1", json={"note": "uber 1"}).status_code == 401
+
+
+def test_edit_keeps_a_category_that_was_named_when_first_typed(client, auth):
+    client.post("/categories", json={"name": "Pet care"}, headers=auth)
+    e = add(client, auth, "kibble 450 pet care").json()
+    out = put(client, auth, e["id"], "kibble 500").json()
+    assert (out["amount"], out["category"]) == (500, "Pet care")
+
+
+def test_edit_can_name_a_different_category(client, auth):
+    e = add(client, auth, "uber 312").json()
+    assert put(client, auth, e["id"], "uber 312 bills").json()["category"] == "Bills"
+
+
+@pytest.mark.parametrize("note", ["kibble 450 Pet care", "pet care 450", "kibble 450 food bowl Pet care"])
+def test_quick_button_notes_keep_their_category(client, auth, note):
+    client.post("/categories", json={"name": "Pet care"}, headers=auth)
+    assert add(client, auth, note).json()["category"] == "Pet care"
