@@ -19,10 +19,11 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [month, setMonth] = useState(monthOf(selected));
   const [filter, setFilter] = useState<Category | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [dayPicked, setDayPicked] = useState(false);
   const [budgetSheet, setBudgetSheet] = useState(false);
   const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
-  useEffect(() => { setFilter(null); setShown(PAGE); }, [month]);
+  useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); }, [month]);
 
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
@@ -33,12 +34,60 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const inMonth = monthOf(selected) === month;
   const selTotal = daily[selected] ?? 0;
 
-  const visible = entries.filter((e) => !filter || e.category === filter);
+  // Tapping a day shows only that day's entries. Tapping it again brings back the month.
+  const picked = dayPicked && monthOf(selected) === month ? selected : null;
+  function pickDay(iso: string) {
+    setDayPicked(iso !== picked);
+    setSelected(iso);
+    setShown(PAGE);
+  }
+
+  const visible = entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked));
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
   const total = data?.total ?? 0;
   // With many categories, show the ones that matter this month: spent in, limited, or being filtered.
   const active = CATEGORIES.filter((c) => (data?.category_totals[c] ?? 0) > 0 || budgets[c] || filter === c);
   const barCategories = active.length ? active : CATEGORIES;
+
+  // Sits under the calendar while a day is picked, so the result of the tap is in view.
+  const entryList = (
+              <section className="space-y-3 pt-1">
+                {picked && (
+                  <div className="flex items-center justify-between gap-3 px-0.5 text-[12px]">
+                    <span className="font-semibold text-muted">Showing one day</span>
+                    <button type="button" onClick={() => setDayPicked(false)} className="py-1 font-semibold text-accent underline underline-offset-2">Show whole month</button>
+                  </div>
+                )}
+                {picked && days.length === 0 && (
+                  <p className="border border-dashed border-line p-4 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>{`Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.`}</p>
+                )}
+                {days.slice(0, shown).map((d) => {
+                  const list = visible.filter((e) => e.day === d);
+                  return (
+                    <div key={d}>
+                      <div className="mb-1.5 flex justify-between px-0.5 text-[11px] font-semibold text-muted">
+                        <h3>{dayHeading(d, today)}</h3>
+                        <span className="tnum">{inr(list.reduce((s, e) => s + e.amount, 0))}</span>
+                      </div>
+                      <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
+                        {list.map((e) => (
+                          <li key={e.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px]">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate font-semibold">{e.merchant}</span>
+                              <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
+                            </span>
+                            <span className="tnum font-bold">{inr(e.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+                {days.length > shown && (
+                  <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full rounded-xl border border-line py-2.5 text-[12.5px] font-semibold">Show earlier days</button>
+                )}
+              </section>
+  );
 
   return (
     <main className="mx-auto min-h-dvh max-w-[430px] px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -82,7 +131,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     const t = future ? 0 : tier(daily[iso] ?? 0);
                     const sel = iso === selected;
                     return (
-                      <button key={iso} type="button" disabled={future} onClick={() => setSelected(iso)} aria-pressed={sel}
+                      <button key={iso} type="button" disabled={future} onClick={() => pickDay(iso)} aria-pressed={sel}
                         aria-label={`${dayHeading(iso, today)}, ${inr(daily[iso] ?? 0)}`}
                         className="tnum flex h-9 items-center justify-center text-[11.5px] font-semibold transition-transform active:scale-95 disabled:cursor-default"
                         style={{
@@ -109,6 +158,8 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     className="mt-3 w-full rounded-xl bg-muted-bg py-2 text-[12.5px] font-semibold">Add a note for {relativeLabel(selected, today)}</button>
                 )}
               </section>
+
+              {picked && entryList}
 
               <section>
                 <div className="mb-2 flex items-center justify-between px-0.5">
@@ -146,33 +197,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                 </div>
               </section>
 
-              <section className="space-y-3 pt-1">
-                {days.slice(0, shown).map((d) => {
-                  const list = visible.filter((e) => e.day === d);
-                  return (
-                    <div key={d}>
-                      <div className="mb-1.5 flex justify-between px-0.5 text-[11px] font-semibold text-muted">
-                        <h3>{dayHeading(d, today)}</h3>
-                        <span className="tnum">{inr(list.reduce((s, e) => s + e.amount, 0))}</span>
-                      </div>
-                      <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
-                        {list.map((e) => (
-                          <li key={e.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px]">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <span className="truncate font-semibold">{e.merchant}</span>
-                              <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[10px] font-semibold text-muted">{e.category}</span>
-                            </span>
-                            <span className="tnum font-bold">{inr(e.amount)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-                {days.length > shown && (
-                  <button type="button" onClick={() => setShown(shown + PAGE)} className="w-full rounded-xl border border-line py-2.5 text-[12.5px] font-semibold">Show earlier days</button>
-                )}
-              </section>
+              {!picked && entryList}
             </>
           )}
         </div>

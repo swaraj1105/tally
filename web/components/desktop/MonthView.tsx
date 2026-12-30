@@ -19,6 +19,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const [month, setMonth] = useState(monthOf(selected));
   const [filter, setFilter] = useState<Category | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [dayPicked, setDayPicked] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -27,7 +28,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const { names } = useCategories();
   const { data, entries, failed, ready } = useMonthData(month, today);
 
-  useEffect(() => { setFilter(null); setShown(PAGE); }, [month]);
+  useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); }, [month]);
 
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
@@ -39,7 +40,15 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const zeroDays = ready && data ? Math.max(0, data.days_counted - spentDays) : 0;
   const cats = names.map((c) => [c, (ready && data?.category_totals[c]) || 0] as const).filter(([c, v]) => v > 0 || filter === c);
 
-  const visible = ready ? entries.filter((e) => !filter || e.category === filter) : [];
+  // Tapping a day shows only that day's entries. Tapping it again brings back the month.
+  const picked = dayPicked && monthOf(selected) === month ? selected : null;
+  function pickDay(iso: string) {
+    setDayPicked(iso !== picked);
+    setSelected(iso);
+    setShown(PAGE);
+  }
+
+  const visible = ready ? entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked)) : [];
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
   const pickingEntry = entries.find((e) => e.id === picking) ?? null;
   // Quick logging goes to the selected day when it is in the month on screen, otherwise to today.
@@ -84,7 +93,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
                 const value = daily[iso] ?? 0;
                 const t = future ? 0 : tier(value);
                 return (
-                  <button key={iso} type="button" disabled={future} onClick={() => setSelected(iso)} aria-pressed={iso === selected}
+                  <button key={iso} type="button" disabled={future} onClick={() => pickDay(iso)} aria-pressed={iso === selected}
                     aria-label={`${dayHeading(iso, today)}, ${inr(value)}`} title={`${dayHeading(iso, today)} · ${inr(value)}`}
                     className={`heat flex h-[72px] min-w-0 flex-col justify-between rounded-[10px] p-2 text-left ${iso === selected ? "heat-selected" : ""} ${future ? "heat-future" : ""}`}
                     style={future ? undefined : { background: `var(--h${t})`, color: `var(--hf${t})` }}>
@@ -121,7 +130,13 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
           </form>
           {hint && <p role="alert" className="mt-1.5 px-1 text-[12px] font-medium text-accent">{hint}</p>}
 
-          {ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">Nothing logged in this month.</p>}
+          {picked && (
+            <div className="mt-4 flex items-center justify-between gap-3 text-[12px]">
+              <span className="font-medium text-muted">Showing one day</span>
+              <button type="button" onClick={() => setDayPicked(false)} className="font-semibold text-accent underline underline-offset-2">Show whole month</button>
+            </div>
+          )}
+          {ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">{picked ? `Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.` : "Nothing logged in this month."}</p>}
           <div className="mt-4 space-y-5">
             {days.slice(0, shown).map((d) => {
               const list = visible.filter((e) => e.day === d);
