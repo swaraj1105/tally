@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from tally import parse_note
 from tally.parser import parse_many
 
 NOW = date(2026, 12, 30)
@@ -69,3 +70,13 @@ def test_the_limit_itself_is_allowed_and_an_edit_cannot_pass_it(client, auth):
     url = f"/entries/{r.json()['id']}"
     assert client.put(url, json={"note": "house 10000001"}, headers=auth).status_code == 422
     assert client.get("/entries", headers=auth).json()[0]["amount"] == 10_000_000
+
+
+@pytest.mark.parametrize("note", ["train 1st class 200", "2nd floor rent 5000", "1st-year books 900", "1st aid kit 150"])
+def test_ordinal_that_describes_a_thing_is_not_a_date(note):
+    assert parse_note(note, today=date(2026, 12, 30)).day == date(2026, 12, 30)
+
+
+@pytest.mark.parametrize("note", ["rent 5000 on 1st", "train 1st class 200 on 1st", "uber 250 1st"])
+def test_ordinal_date_still_works(note):
+    assert parse_note(note, today=date(2026, 12, 30)).day == date(2026, 12, 1)

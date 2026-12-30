@@ -35,7 +35,12 @@ _RE_TODAY = re.compile(r"\btoday\b", re.I)
 _RE_WEEKDAY = re.compile(rf"\b(?:last\s+|on\s+)?({_WEEKDAY_RE})\b", re.I)
 _RE_DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s*(?:of\s+)?({_MONTH_RE})\b", re.I)
 _RE_MONTH_DAY = re.compile(rf"\b({_MONTH_RE})\s*(\d{{1,2}})(?:st|nd|rd|th)?\b", re.I)
-_RE_ORDINAL = re.compile(r"\b(?:on\s+the\s+)?(\d{1,2})(?:st|nd|rd|th)\b", re.I)
+# "1st class", "2nd floor": the number describes the thing, so it is not a date.
+_RE_ORDINAL = re.compile(
+    r"\b(?:on\s+the\s+)?(\d{1,2})(?:st|nd|rd|th)\b"
+    r"(?![\s-]*(?:class|floor|year|sem|semester|gen|generation|edition|aid)\b)",
+    re.I,
+)
 _RE_SLASH = re.compile(r"\b(\d{1,2})/(\d{1,2})\b")
 
 _NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?"
