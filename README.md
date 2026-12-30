@@ -36,7 +36,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 333 tests |
+| Tests | pytest: 338 tests |
 | CI | GitHub Actions: tests on Python 3.10, 3.12 and Postgres 16, plus a web build |
 | Hosting | Neon (database), Render (API), Vercel (web) |
 

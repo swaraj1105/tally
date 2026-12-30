@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .db import Budget, CustomCategory, Entry, Rule, User, init_db, make_engine
 from .dictionary import CATEGORIES
 from .mail import Mailer, web_mailer
-from .parser import parse_many, parse_note
+from .parser import MAX_AMOUNT, parse_many, parse_note
 from .ratelimit import RateLimiter
 from .security import (
     DUMMY_HASH, hash_password, make_reset_token, make_token, read_reset_token, read_token,
@@ -117,7 +117,7 @@ class RuleOut(BaseModel):
 
 
 class BudgetIn(BaseModel):
-    amount: int = Field(ge=1, le=10_000_000)
+    amount: int = Field(ge=1, le=MAX_AMOUNT)
 
 
 class BudgetOut(BaseModel):
@@ -259,6 +259,10 @@ def create_app(
         """What the parser needs to know about this user: merchants they taught and their categories."""
         return {"learned": rules_for(db, user), "categories": categories_for(db, user)}
 
+    def check_amounts(*items) -> None:
+        if any(p.amount > MAX_AMOUNT for p in items):
+            raise HTTPException(422, "One entry can be at most ₹1,00,00,000.")
+
     def own_entry(db: Session, user: User, entry_id: int) -> Entry:
         entry = db.get(Entry, entry_id)
         if entry is None or entry.user_id != user.id:
@@ -382,6 +386,7 @@ def create_app(
             raise HTTPException(
                 422, 'Add an amount, for example "chai 20".'
             )
+        check_amounts(parsed)
         entry = Entry(
             user_id=user.id, day=parsed.day, raw=parsed.raw, merchant=parsed.merchant,
             amount=parsed.amount, category=parsed.category, note=parsed.note,
@@ -428,6 +433,7 @@ def create_app(
         )
         if not items:
             raise HTTPException(422, 'Add an amount, for example "chai 20".')
+        check_amounts(*items)
         rows = [
             Entry(
                 user_id=user.id, day=p.day, raw=p.raw, merchant=p.merchant,
@@ -479,6 +485,7 @@ def create_app(
         )
         if parsed is None:
             raise HTTPException(422, 'Add an amount, for example "chai 20".')
+        check_amounts(parsed)
         entry.day, entry.raw, entry.merchant = parsed.day, parsed.raw, parsed.merchant
         entry.amount, entry.category, entry.note = parsed.amount, parsed.category, parsed.note
         db.commit()
