@@ -52,6 +52,15 @@ export function tierFn(dailyTotals: number[]) {
   return (v: number) => (v <= 0 ? 0 : v <= q1 ? 1 : v <= q2 ? 2 : v <= q3 ? 3 : 4);
 }
 
+/** The calendar's colour key. With few amounts some colours cannot occur, so they are left out. */
+export function tierLegend(dailyTotals: number[]) {
+  const bounds = tierBounds(dailyTotals);
+  const key = [{ tier: 0, label: "₹0" }];
+  bounds.forEach((b, i) => { if (b > (bounds[i - 1] ?? 0)) key.push({ tier: i + 1, label: `≤${inr(b)}` }); });
+  if (bounds[2] > 0) key.push({ tier: 4, label: `>${inr(bounds[2])}` });
+  return key;
+}
+
 export const TIER_WORDS = ["no spend yet", "a quiet day", "a light day", "a middling day", "a heavy day"];
 
 export const relativeShort = (iso: string) =>

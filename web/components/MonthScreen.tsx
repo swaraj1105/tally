@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { type Category } from "@/lib/api";
 import { useMonthData } from "@/lib/hooks";
-import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierBounds, tierFn, TIER_WORDS } from "@/lib/format";
+import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
 import MonthHeader from "./MonthHeader";
@@ -28,8 +28,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
   const tier = tierFn(values);
-  const [q1, q2, q3] = tierBounds(values);
-  const legend = ["₹0", `≤${inr(q1)}`, `≤${inr(q2)}`, `≤${inr(q3)}`, `>${inr(q3)}`];
+  const legend = tierLegend(values);
   const isCurrent = month === monthOf(today);
   const inMonth = monthOf(selected) === month;
   const selTotal = daily[selected] ?? 0;
@@ -149,8 +148,8 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     <span>More</span>
                   </div>
                   {/* Each amount sits under the colour it explains. */}
-                  <div className="mt-1.5 grid grid-cols-5 gap-1">
-                    {legend.map((label, t) => (
+                  <div className="mt-1.5 grid auto-cols-fr grid-flow-col gap-1">
+                    {legend.map(({ tier: t, label }) => (
                       <span key={t} className="flex flex-col items-center gap-1">
                         <span aria-hidden className="h-8 w-8 rounded-lg border border-line" style={{ background: `var(--h${t})` }} />
                         <span className="tnum whitespace-nowrap text-[12px]">{label}</span>

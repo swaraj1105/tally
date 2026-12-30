@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { type Category } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
-import { dayHeading, daysInMonth, inr, mondayOffset, monthLabel, monthOf, relativeLabel, shiftMonth, tierBounds, tierFn } from "@/lib/format";
+import { dayHeading, daysInMonth, inr, mondayOffset, monthLabel, monthOf, relativeLabel, shiftMonth, tierLegend, tierFn } from "@/lib/format";
 import { useMonthData } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "../CategoryPicker";
@@ -33,8 +33,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const daily = (ready && data?.daily_totals) || {};
   const values = Object.values(daily);
   const tier = tierFn(values);
-  const [q1, q2, q3] = tierBounds(values);
-  const legend = ["₹0", `≤${inr(q1)}`, `≤${inr(q2)}`, `≤${inr(q3)}`, `>${inr(q3)}`];
+  const legend = tierLegend(values);
   const total = (ready && data?.total) || 0;
   const spentDays = Object.entries(daily).filter(([d, v]) => v > 0 && d <= today).length;
   const zeroDays = ready && data ? Math.max(0, data.days_counted - spentDays) : 0;
@@ -106,7 +105,7 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
             <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-[12px] text-muted">
               <span>Less</span>
               <span className="tnum flex flex-wrap justify-center gap-x-3 gap-y-1">
-                {legend.map((label, t) => <span key={t} className="flex items-center gap-1"><span aria-hidden className="h-3 w-3 rounded-[3px]" style={{ background: `var(--h${t})` }} />{label}</span>)}
+                {legend.map(({ tier: t, label }) => <span key={t} className="flex items-center gap-1"><span aria-hidden className="h-3 w-3 rounded-[3px]" style={{ background: `var(--h${t})` }} />{label}</span>)}
               </span>
               <span>More</span>
             </div>
