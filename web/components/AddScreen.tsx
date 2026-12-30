@@ -119,7 +119,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           </span>
         ) : preview.length > 0 ? (
           <>
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: preview.every((p) => p.confidence === "learned") ? "var(--accent)" : "var(--muted)" }} />
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${preview.length > 1 ? "mt-1.5 self-start" : ""}`} style={{ background: preview.every((p) => p.confidence === "learned") ? "var(--accent)" : "var(--muted)" }} />
             <span>
               {preview.length === 1 ? (
                 <>
@@ -131,6 +131,13 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                 <>
                   Reads as <strong className="text-ink">{preview.length} items</strong> ·{" "}
                   <strong className="tnum text-ink">{inr(preview.reduce((n, p) => n + p.amount, 0))}</strong> total
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {preview.map((p, i) => (
+                      <span key={i} className="rounded-full border border-line bg-card px-2 py-0.5 text-[11.5px] text-ink">
+                        {p.merchant} <span className="tnum">{inr(p.amount)}</span>
+                      </span>
+                    ))}
+                  </span>
                 </>
               )}
             </span>
