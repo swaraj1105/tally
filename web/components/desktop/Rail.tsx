@@ -3,9 +3,9 @@
 import { inr, monthLabel, monthOf } from "@/lib/format";
 import { useMonthData } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
-import { toggleTheme, useDarkTheme } from "@/lib/theme";
 import type { Screen } from "../BottomNav";
 import { TABS } from "../BottomNav";
+import ThemeButton from "../ThemeButton";
 
 export default function Rail({ email, today, screen, onChange, onAccount, onBudgets }: {
   email: string; today: string; screen: Screen; onChange: (s: Screen) => void; onAccount: () => void; onBudgets: () => void;
@@ -13,7 +13,6 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
   const month = monthOf(today);
   const { data, budgets, ready } = useMonthData(month, today);
   const { offline, waiting } = useLogger();
-  const dark = useDarkTheme();
 
   const limited = Object.entries(budgets);
   const limit = limited.reduce((n, [, v]) => n + (v ?? 0), 0);
@@ -74,14 +73,7 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
 
         <div className="flex gap-1.5">
           <button type="button" onClick={onBudgets} className="min-w-0 flex-1 rounded-lg bg-muted-bg px-2.5 py-1.5 text-left text-[12px] font-medium">Budgets</button>
-          <button type="button" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}
-            className="flex w-8 shrink-0 items-center justify-center rounded-lg bg-muted-bg">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              {dark
-                ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>
-                : <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />}
-            </svg>
-          </button>
+          <ThemeButton className="w-8 rounded-lg bg-muted-bg" />
         </div>
 
         <button type="button" onClick={onAccount} aria-label="Account" className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left">

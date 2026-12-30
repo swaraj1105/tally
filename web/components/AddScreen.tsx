@@ -7,6 +7,7 @@ import { usePreview, useWeek } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import CategoryPicker from "./CategoryPicker";
 import EditForm from "./EditForm";
+import ThemeButton from "./ThemeButton";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -53,10 +54,13 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           <button type="button" disabled={thisWeek} onClick={() => setSelected(nextWeekDay)} aria-label="Next week"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted disabled:opacity-30">›</button>
         </div>
-        <button type="button" onClick={onAccount} aria-label="Account"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">
-          {initials}
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeButton className="h-9 w-9 rounded-full border border-line bg-muted-bg" />
+          <button type="button" onClick={onAccount} aria-label="Account"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-muted-bg text-[11.5px] font-bold">
+            {initials}
+          </button>
+        </div>
       </header>
 
       <div className="mb-5 grid grid-cols-7 gap-1.5">
