@@ -2,7 +2,25 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, CHANGED, type Budgets, type Entry, type Insights, type Month, type Parsed } from "./api";
-import { addDays, monthOf, shiftMonth, tierFn, weekOf } from "./format";
+import { addDays, isoDay, monthOf, shiftMonth, tierFn, weekOf } from "./format";
+
+/** Today's date, kept right in an app that stays open past midnight. */
+export function useToday() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const every = setInterval(onChange, 30000);
+      window.addEventListener("focus", onChange);
+      document.addEventListener("visibilitychange", onChange);
+      return () => {
+        clearInterval(every);
+        window.removeEventListener("focus", onChange);
+        document.removeEventListener("visibilitychange", onChange);
+      };
+    },
+    () => isoDay(new Date()),
+    () => "",
+  );
+}
 
 export const DESKTOP_QUERY = "(min-width: 1024px)";
 

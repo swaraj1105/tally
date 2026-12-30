@@ -11,13 +11,13 @@ import InsightsView from "@/components/desktop/InsightsView";
 import MonthView from "@/components/desktop/MonthView";
 import Rail from "@/components/desktop/Rail";
 import Toast from "@/components/Toast";
-import { useDataVersion, useDesktop, useMonthData } from "@/lib/hooks";
+import { useDataVersion, useDesktop, useMonthData, useToday } from "@/lib/hooks";
 import { LoggerProvider, useLogger } from "@/lib/logger";
 import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { CategoriesProvider } from "@/lib/categories";
-import { isoDay, monthOf } from "@/lib/format";
+import { monthOf } from "@/lib/format";
 import { paintBar } from "@/lib/theme";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
@@ -65,7 +65,7 @@ export default function Home() {
 }
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
-  const [today] = useState(() => isoDay(new Date()));
+  const today = useToday();
   return (
     <CategoriesProvider>
       <LoggerProvider email={email} today={today}>
@@ -80,6 +80,12 @@ function Screens({ email, today, onSignOut }: { email: string; today: string; on
   const version = useDataVersion();
   const { toast, undo } = useLogger();
   const [selected, setSelected] = useState(today);
+  // When the date changes, move on with it, unless the user had picked an earlier day.
+  const [seenToday, setSeenToday] = useState(today);
+  if (seenToday !== today) {
+    setSeenToday(today);
+    if (selected === seenToday) setSelected(today);
+  }
   const [screen, setScreen] = useState<Screen>("add");
   const [account, setAccount] = useState(false);
   const [budgetsOpen, setBudgetsOpen] = useState(false);
