@@ -38,7 +38,7 @@ export function rememberedUser(): string | null {
 
 let flushing = false;
 
-/** Save waiting notes in the order they were typed. Stops at the first one that cannot be sent yet. */
+/** Save waiting notes in the order they were typed. One that hits a server error stays queued and does not hold up the rest. */
 export async function flush(email: string): Promise<{ synced: number; dropped: number }> {
   const result = { synced: 0, dropped: 0 };
   if (flushing) return result;
@@ -50,6 +50,7 @@ export async function flush(email: string): Promise<{ synced: number; dropped: n
         result.synced++;
       } catch (err) {
         if (err instanceof ApiError && err.status === 422) result.dropped++; // can never be saved
+        else if (err instanceof ApiError && err.status === 500) continue;    // keep it for later, try the next one
         else break;                                                          // offline, signed out or server down
       }
       write(read().filter((q) => q.key !== item.key));
