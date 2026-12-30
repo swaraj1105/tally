@@ -5,8 +5,17 @@ import { api } from "@/lib/api";
 
 const RAMP = [0, 1, 2, 3, 2, 4, 1];
 
-export default function AuthScreen({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<"in" | "up">("in");
+type Mode = "in" | "up" | "forgot" | "reset";
+
+const ACTION: Record<Mode, string> = { in: "Sign in", up: "Create account", forgot: "Send reset link", reset: "Save new password" };
+
+/** With a resetToken, from an emailed link, the form asks for a new password. */
+export default function AuthScreen({ onDone, resetToken, onLeaveReset }: {
+  onDone: () => void; resetToken?: string; onLeaveReset?: () => void;
+}) {
+  const [chosen, setMode] = useState<Mode>("in");
+  const mode: Mode = resetToken ? "reset" : chosen;
+  const [sent, setSent] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +26,12 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await (mode === "in" ? api.login : api.register)(email.trim(), password);
+      if (mode === "forgot") {
+        setSent((await api.forgotPassword(email.trim())).message);
+        return;
+      }
+      if (mode === "reset") await api.resetPassword(resetToken!, password);
+      else await (mode === "in" ? api.login : api.register)(email.trim(), password);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -26,6 +40,14 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
     }
   }
 
+  function go(next: Mode) {
+    setMode(next);
+    setError("");
+    setSent("");
+    setPassword("");
+  }
+
+  const link = "font-semibold text-ink underline";
   const field = "w-full rounded-[var(--radius-card)] border border-line bg-card px-3.5 py-3 text-[15px] text-ink outline-none focus-visible:border-accent";
 
   return (
@@ -47,29 +69,49 @@ export default function AuthScreen({ onDone }: { onDone: () => void }) {
       </div>
 
       <form onSubmit={submit} className="mt-8 space-y-3 lg:mt-0 lg:w-full lg:max-w-[400px] lg:self-center lg:justify-self-center lg:px-6">
-        <label className="block">
-          <span className="mb-1 block text-[12px] font-semibold text-muted">Email</span>
-          <input id="email" type="email" autoComplete="email" required value={email}
-            onChange={(e) => setEmail(e.target.value)} className={field} />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-[12px] font-semibold text-muted">Password</span>
-          <input id="password" type="password" required minLength={8}
-            autoComplete={mode === "in" ? "current-password" : "new-password"}
-            value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
-          {mode === "up" && <span className="mt-1 block text-[12px] text-muted">At least 8 characters.</span>}
-        </label>
+        {(mode === "forgot" || mode === "reset") && (
+          <p className="text-[14px] font-bold">{mode === "forgot" ? "Forgot your password?" : "Choose a new password"}</p>
+        )}
+        {mode !== "reset" && (
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-muted">Email</span>
+            <input id="email" type="email" autoComplete="email" required value={email}
+              onChange={(e) => { setEmail(e.target.value); setSent(""); }} className={field} />
+          </label>
+        )}
+        {mode !== "forgot" && (
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-muted">{mode === "reset" ? "New password" : "Password"}</span>
+            <input id="password" type="password" required minLength={8}
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
+            {mode !== "in" && <span className="mt-1 block text-[12px] text-muted">At least 8 characters.</span>}
+          </label>
+        )}
+        {mode === "in" && (
+          <p className="text-right text-[12.5px]">
+            <button type="button" onClick={() => go("forgot")} className="text-muted underline">Forgot password?</button>
+          </p>
+        )}
         {error && <p role="alert" className="text-[13px] font-medium text-accent">{error}</p>}
+        {sent && <p role="status" className="text-[13px] font-medium">{sent}</p>}
         <button type="submit" disabled={busy}
           className="mt-2 w-full rounded-[var(--radius-card)] bg-accent py-3 text-[14px] font-bold text-accent-ink transition-transform active:scale-[0.98] disabled:opacity-60">
-          {busy ? "One moment…" : mode === "in" ? "Sign in" : "Create account"}
+          {busy ? "One moment…" : ACTION[mode]}
         </button>
         <p className="pt-1 text-center text-[13px] text-muted">
-          {mode === "in" ? "New here? " : "Already have an account? "}
-          <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setError(""); }}
-            className="font-semibold text-ink underline">
-            {mode === "in" ? "Create an account" : "Sign in"}
-          </button>
+          {mode === "reset" ? (
+            <button type="button" onClick={onLeaveReset} className={link}>Back to Tally</button>
+          ) : mode === "forgot" ? (
+            <button type="button" onClick={() => go("in")} className={link}>Back to sign in</button>
+          ) : (
+            <>
+              {mode === "in" ? "New here? " : "Already have an account? "}
+              <button type="button" onClick={() => go(mode === "in" ? "up" : "in")} className={link}>
+                {mode === "in" ? "Create an account" : "Sign in"}
+              </button>
+            </>
+          )}
         </p>
       </form>
     </main>

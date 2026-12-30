@@ -26,10 +26,27 @@ The free plan has a monthly hour allowance, so check it if you run more than one
 2. Environment variable: `TALLY_API_URL` = the Render URL (no trailing slash).
 3. Deploy, then open the Vercel URL and create an account.
 
+## 4. Password reset email: Gmail (optional)
+Render's free plan blocks email ports, so the API asks the web app on Vercel to send through Gmail.
+1. Make a Gmail account just for this, and turn on **2-Step Verification** in its Google Account security settings.
+2. Open `myaccount.google.com/apppasswords`, create an app password and copy the 16 letters.
+3. Make a random secret: `python -c "import secrets; print(secrets.token_hex(32))"`
+4. In Vercel (**Settings > Environment Variables**), add the following, then **redeploy**:
+   - `GMAIL_USER` = the new Gmail address
+   - `GMAIL_APP_PASSWORD` = the app password
+   - `MAIL_SECRET` = the random secret
+5. In Render, add:
+   - `MAIL_SECRET` = the same random secret
+   - `APP_URL` = your Vercel URL (no trailing slash)
+6. On the sign-in screen, use **Forgot password?** with your own account to check it.
+
+If no email arrives, look in the Vercel logs for `/mail` and the Render logs for `Could not send email`.
+Without these settings, the app works as before and reset says it is not set up.
+
 ## Install on a phone
 Open the Vercel URL in Chrome (Android) or Safari (iPhone), then "Add to Home screen".
 
 ## Before inviting other people
 - Sign-in attempts are limited in memory on one API instance. That is enough for one Render instance.
 - Login uses an HttpOnly, SameSite=Lax cookie (Secure on https). It is set on your Vercel domain because the web app forwards `/api` to the API, so keep using that setup rather than calling the API from the browser directly.
-- There is no password reset and no email check yet.
+- There is no email check at sign-up yet.

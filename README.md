@@ -24,7 +24,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
 - **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
 - **Many users.** Every account only sees its own data.
-- **Your data stays yours.** Export everything as CSV, change your password, or delete the account and all its data.
+- **Your data stays yours.** Export everything as CSV, change or reset your password, or delete the account and all its data.
 - **Two layouts.** A phone layout, and from 1024px wide a desktop one with a side rail and keyboard shortcuts (`1` `2` `3` to switch screens, `/` to type, `Ctrl`/`⌘` + `Z` to undo).
 - **Installable.** Add it to a phone's home screen and it opens like an app.
 
@@ -36,7 +36,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 300 tests |
+| Tests | pytest: 310 tests |
 | CI | GitHub Actions: tests on Python 3.10, 3.12 and Postgres 16, plus a web build |
 | Hosting | Neon (database), Render (API), Vercel (web) |
 
@@ -86,6 +86,7 @@ Interactive docs are at `/docs` on a running API.
 | Route | What it does |
 | --- | --- |
 | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Start and end a session. |
+| `POST /auth/forgot`, `POST /auth/reset` | Email a reset link, set a new password with it. |
 | `POST /auth/password`, `POST /auth/delete` | Change password, delete the account. |
 | `GET /me` | The signed-in user. |
 | `POST /parse`, `POST /parse/items` | Show how a note would be read, saving nothing. The second returns one item per expense. |
@@ -100,7 +101,7 @@ Interactive docs are at `/docs` on a running API.
 ## Known limits
 
 - Login attempts are counted in memory, which is enough for one server instance.
-- There is no password reset by email and no email check at sign-up yet.
+- There is no email check at sign-up yet.
 - Amounts are whole rupees.
 - Offline, the entry list and the Month and Insights screens are empty, because they need the server. Only adding notes works.
 - The parser is rule based, so a merchant it does not know falls under Other until you teach it or name a category in the note.
