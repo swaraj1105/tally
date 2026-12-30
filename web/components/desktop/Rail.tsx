@@ -1,6 +1,6 @@
 "use client";
 
-import { inr, monthLabel, monthOf } from "@/lib/format";
+import { initialsOf, inr, monthLabel, monthOf } from "@/lib/format";
 import { useMonthData } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
 import type { Screen } from "../BottomNav";
@@ -78,7 +78,7 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
         </div>
 
         <button type="button" onClick={onAccount} aria-label="Account" className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-card p-2 text-left">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted-bg text-[11.5px] font-semibold">{email.slice(0, 2).toUpperCase()}</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted-bg text-[11.5px] font-semibold">{initialsOf(email)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12.5px] font-semibold">{email.split("@")[0]}</span>
             <span className="block truncate text-[10.5px] text-muted">{email}</span>

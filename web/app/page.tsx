@@ -19,7 +19,7 @@ import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { CategoriesProvider } from "@/lib/categories";
-import { monthOf } from "@/lib/format";
+import { initialsOf, monthOf } from "@/lib/format";
 import { paintBar } from "@/lib/theme";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
@@ -92,7 +92,7 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
   const [account, setAccount] = useState(false);
   const [budgetsOpen, setBudgetsOpen] = useState(false);
   const [ruleCount, setRuleCount] = useState<number | null>(null);
-  const initials = email.slice(0, 2).toUpperCase();
+  const initials = initialsOf(email);
 
   // Also refreshed when the account sheet closes, since that is where rules are removed.
   useEffect(() => {

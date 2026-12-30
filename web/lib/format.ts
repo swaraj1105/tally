@@ -73,3 +73,7 @@ export const daysInMonth = (month: string) => {
 
 /** How many blank cells come before the 1st in a Monday-first calendar. */
 export const mondayOffset = (month: string) => (fromIso(`${month}-01`).getDay() + 6) % 7;
+
+/** Up to two letters from the part of an email before "@", or "?" when it has none. */
+export const initialsOf = (email: string) =>
+  email.split("@")[0].replace(/[^\p{L}]/gu, "").slice(0, 2).toUpperCase() || "?";
