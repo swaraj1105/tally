@@ -26,10 +26,25 @@ The free plan has a monthly hour allowance, so check it if you run more than one
 2. Environment variable: `TALLY_API_URL` = the Render URL (no trailing slash).
 3. Deploy, then open the Vercel URL and create an account.
 
+## 4. Password reset email: Brevo (optional)
+Render's free plan blocks SMTP, so Tally sends through Brevo's web API (free, 300 emails a day).
+1. Sign up at brevo.com.
+2. Under **Senders, domains & dedicated IPs > Senders**, add your email address and confirm the code it sends.
+3. Under **SMTP & API > API Keys**, create a key.
+4. In Render, add these environment variables:
+   - `BREVO_API_KEY` = that key
+   - `MAIL_FROM` = the address you confirmed
+   - `APP_URL` = your Vercel URL (no trailing slash)
+5. On the sign-in screen, use **Forgot password?** with your own account to check it.
+
+Without your own domain, Brevo sends from one of its own addresses in place of a Gmail address,
+so the email may land in spam. A domain you own fixes that.
+Without these three settings, the app works as before and reset says it is not set up.
+
 ## Install on a phone
 Open the Vercel URL in Chrome (Android) or Safari (iPhone), then "Add to Home screen".
 
 ## Before inviting other people
 - Sign-in attempts are limited in memory on one API instance. That is enough for one Render instance.
 - Login uses an HttpOnly, SameSite=Lax cookie (Secure on https). It is set on your Vercel domain because the web app forwards `/api` to the API, so keep using that setup rather than calling the API from the browser directly.
-- There is no password reset and no email check yet.
+- There is no email check at sign-up yet.

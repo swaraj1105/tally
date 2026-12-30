@@ -8,7 +8,7 @@ import re
 from datetime import date, timedelta
 from typing import Annotated, Iterator, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, func, select
@@ -17,14 +17,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .db import Budget, CustomCategory, Entry, Rule, User, init_db, make_engine
 from .dictionary import CATEGORIES
+from .mail import Mailer, brevo_mailer
 from .parser import parse_many, parse_note
 from .ratelimit import RateLimiter
 from .security import (
-    DUMMY_HASH, hash_password, make_token, read_token, session_version, verify_password,
+    DUMMY_HASH, hash_password, make_reset_token, make_token, read_reset_token, read_token,
+    session_version, verify_password,
 )
 
 COOKIE = "tally_session"
 SESSION_DAYS = 7
+RESET_MINUTES = 30
 
 MAX_CUSTOM_CATEGORIES = 12
 _RE_CATEGORY_NAME = re.compile(r"^\w[\w &'-]{0,19}$")
@@ -43,6 +46,19 @@ class PasswordChange(BaseModel):
 
 class PasswordOnly(BaseModel):
     password: str = Field(min_length=1, max_length=200)
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=1, max_length=1000)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class MessageOut(BaseModel):
+    message: str
 
 
 class TokenOut(BaseModel):
@@ -157,11 +173,17 @@ def create_app(
     login_failures: int = 5,
     login_window: float = 15 * 60,
     signups_per_hour: int = 30,
+    send_mail: Mailer | None = None,
+    app_url: str | None = None,
 ) -> FastAPI:
     database_url = database_url or os.environ.get("DATABASE_URL", "sqlite:///./tally.db")
     secret = secret or os.environ.get("TALLY_SECRET")
     if not secret or len(secret) < 32:
         raise RuntimeError("Set TALLY_SECRET to a random string of at least 32 characters.")
+
+    app_url = (app_url or os.environ.get("APP_URL", "")).rstrip("/")
+    if send_mail is None and os.environ.get("BREVO_API_KEY") and os.environ.get("MAIL_FROM"):
+        send_mail = brevo_mailer(os.environ["BREVO_API_KEY"], os.environ["MAIL_FROM"])
 
     engine = make_engine(database_url)
     init_db(engine)
@@ -171,6 +193,8 @@ def create_app(
     app.state.engine = engine  # so tests can close its connections
     failed_logins = RateLimiter(login_failures, login_window)
     signups = RateLimiter(signups_per_hour, 3600)
+    reset_requests = RateLimiter(3, 3600)  # per email, so nobody's inbox gets flooded
+    reset_total = RateLimiter(100, 24 * 3600)  # keeps within the email service's free daily allowance
 
     def start_session(response: Response, request: Request, user: User) -> TokenOut:
         token = make_token(
@@ -254,6 +278,42 @@ def create_app(
         user = User(email=email, password_hash=hash_password(body.password))
         db.add(user)
         db.commit()
+        return start_session(response, request, user)
+
+    @app.post("/auth/forgot", response_model=MessageOut, status_code=202)
+    def forgot_password(body: ForgotIn, db: DB, background: BackgroundTasks):
+        # APP_URL comes from the server's settings, never the request, so a link cannot be pointed elsewhere.
+        if send_mail is None or not app_url:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Password reset is not set up yet.")
+        email = body.email.lower()
+        if reset_requests.blocked(email) or reset_total.blocked("all"):
+            raise too_many()
+        reset_requests.hit(email)
+        user = db.scalar(select(User).where(User.email == email))
+        if user:
+            reset_total.hit("all")
+            token = make_reset_token(user.id, secret, user.password_hash, RESET_MINUTES)
+            # After the reply, so its timing does not show whether the account exists.
+            background.add_task(
+                send_mail, user.email, "Reset your Tally password",
+                f"Open this link to choose a new password:\n\n{app_url}/#reset={token}\n\n"
+                f"It works once and expires in {RESET_MINUTES} minutes. "
+                "If you did not ask for it, ignore this email.\n",
+            )
+        # The same answer either way, so this cannot be used to find who has an account.
+        return MessageOut(message="If that email has an account, a reset link is on its way. Check spam too.")
+
+    @app.post("/auth/reset", response_model=TokenOut)
+    def reset_password(body: ResetIn, db: DB, request: Request, response: Response):
+        claims = read_reset_token(body.token, secret)
+        user = db.get(User, claims[0]) if claims else None
+        if user is None or claims[1] != session_version(user.password_hash, secret):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "This link has expired or was already used. Ask for a new one."
+            )
+        user.password_hash = hash_password(body.new_password)  # also ends every older session
+        db.commit()
+        failed_logins.reset(user.email)
         return start_session(response, request, user)
 
     @app.post("/auth/login", response_model=TokenOut)

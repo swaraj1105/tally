@@ -34,7 +34,8 @@ export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn;
 // The API sends a list of field errors for malformed input; say something that fits the form.
 function invalidInputMessage(path: string) {
   if (path === "/auth/login" || path === "/auth/register") return "Check the email and use a password of at least 8 characters.";
-  if (path === "/auth/password") return "Use a new password of at least 8 characters.";
+  if (path === "/auth/forgot") return "Check the email address.";
+  if (path === "/auth/password" || path === "/auth/reset") return "Use a new password of at least 8 characters.";
   return 'Type what you spent, for example "chai 20".';
 }
 
@@ -67,6 +68,8 @@ const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 export const api = {
   register: (email: string, password: string) => call<unknown>("/auth/register", post({ email, password }), false),
   login: (email: string, password: string) => call<unknown>("/auth/login", post({ email, password }), false),
+  forgotPassword: (email: string) => call<{ message: string }>("/auth/forgot", post({ email }), false),
+  resetPassword: (token: string, new_password: string) => call<unknown>("/auth/reset", post({ token, new_password }), false),
   changePassword: (current_password: string, new_password: string) =>
     call<unknown>("/auth/password", post({ current_password, new_password })),
   deleteAccount: (password: string) => call<void>("/auth/delete", post({ password })),

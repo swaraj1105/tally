@@ -40,11 +40,25 @@ export default function Home() {
   // The saved theme also has to colour the browser bar, whichever screen opens first.
   useEffect(() => { paintBar(); }, []);
 
+  // An emailed reset link ends in #reset=<token>; the part after # is never sent to a server.
+  const [resetToken, setResetToken] = useState("");
+  useEffect(() => {
+    const read = () => setResetToken(location.hash.startsWith("#reset=") ? location.hash.slice(7) : "");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const leaveReset = () => { history.replaceState(null, "", location.pathname); setResetToken(""); };
+
   useEffect(() => {
     setUnauthorizedHandler(() => { rememberUser(null); setUser(null); });
     load();
   }, [load]);
 
+  if (resetToken) {
+    // The key gives this form a clean start, with nothing carried over from the sign-in form.
+    return <AuthScreen key="reset" resetToken={resetToken} onLeaveReset={leaveReset} onDone={() => { leaveReset(); load(); }} />;
+  }
   if (user === undefined) return <main className="min-h-dvh" aria-busy="true" />;
   if (user === null) return <AuthScreen onDone={load} />;
   return <Shell email={user.email} onSignOut={async () => { await api.logout().catch(() => {}); rememberUser(null); setUser(null); }} />;

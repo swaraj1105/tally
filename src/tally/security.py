@@ -50,3 +50,19 @@ def read_token(token: str, secret: str) -> tuple[int, str] | None:
         return int(data["sub"]), str(data.get("pv", ""))
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def _reset_key(secret: str) -> str:
+    # A separate key, so a reset link can never be used as a sign-in token or the other way round.
+    return hmac.new(secret.encode(), b"password-reset", hashlib.sha256).hexdigest()
+
+
+def make_reset_token(user_id: int, secret: str, password_hash: str, minutes: int) -> str:
+    # The version ties the link to the current password, so it stops working once that changes.
+    exp = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    claims = {"sub": str(user_id), "pv": session_version(password_hash, secret), "exp": exp}
+    return jwt.encode(claims, _reset_key(secret), algorithm="HS256")
+
+
+def read_reset_token(token: str, secret: str) -> tuple[int, str] | None:
+    return read_token(token, _reset_key(secret))
