@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .db import Budget, CustomCategory, Entry, Rule, User, init_db, make_engine
 from .dictionary import CATEGORIES
-from .mail import Mailer, brevo_mailer
+from .mail import Mailer, web_mailer
 from .parser import parse_many, parse_note
 from .ratelimit import RateLimiter
 from .security import (
@@ -182,8 +182,8 @@ def create_app(
         raise RuntimeError("Set TALLY_SECRET to a random string of at least 32 characters.")
 
     app_url = (app_url or os.environ.get("APP_URL", "")).rstrip("/")
-    if send_mail is None and os.environ.get("BREVO_API_KEY") and os.environ.get("MAIL_FROM"):
-        send_mail = brevo_mailer(os.environ["BREVO_API_KEY"], os.environ["MAIL_FROM"])
+    if send_mail is None and app_url and os.environ.get("MAIL_SECRET"):
+        send_mail = web_mailer(app_url, os.environ["MAIL_SECRET"])
 
     engine = make_engine(database_url)
     init_db(engine)
@@ -194,7 +194,7 @@ def create_app(
     failed_logins = RateLimiter(login_failures, login_window)
     signups = RateLimiter(signups_per_hour, 3600)
     reset_requests = RateLimiter(3, 3600)  # per email, so nobody's inbox gets flooded
-    reset_total = RateLimiter(100, 24 * 3600)  # keeps within the email service's free daily allowance
+    reset_total = RateLimiter(100, 24 * 3600)  # keeps well within what Gmail lets one account send
 
     def start_session(response: Response, request: Request, user: User) -> TokenOut:
         token = make_token(

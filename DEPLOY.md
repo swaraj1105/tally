@@ -26,20 +26,22 @@ The free plan has a monthly hour allowance, so check it if you run more than one
 2. Environment variable: `TALLY_API_URL` = the Render URL (no trailing slash).
 3. Deploy, then open the Vercel URL and create an account.
 
-## 4. Password reset email: Brevo (optional)
-Render's free plan blocks SMTP, so Tally sends through Brevo's web API (free, 300 emails a day).
-1. Sign up at brevo.com.
-2. Under **Senders, domains & dedicated IPs > Senders**, add your email address and confirm the code it sends.
-3. Under **SMTP & API > API Keys**, create a key.
-4. In Render, add these environment variables:
-   - `BREVO_API_KEY` = that key
-   - `MAIL_FROM` = the address you confirmed
+## 4. Password reset email: Gmail (optional)
+Render's free plan blocks email ports, so the API asks the web app on Vercel to send through Gmail.
+1. Make a Gmail account just for this, and turn on **2-Step Verification** in its Google Account security settings.
+2. Open `myaccount.google.com/apppasswords`, create an app password and copy the 16 letters.
+3. Make a random secret: `python -c "import secrets; print(secrets.token_hex(32))"`
+4. In Vercel (**Settings > Environment Variables**), add the following, then **redeploy**:
+   - `GMAIL_USER` = the new Gmail address
+   - `GMAIL_APP_PASSWORD` = the app password
+   - `MAIL_SECRET` = the random secret
+5. In Render, add:
+   - `MAIL_SECRET` = the same random secret
    - `APP_URL` = your Vercel URL (no trailing slash)
-5. On the sign-in screen, use **Forgot password?** with your own account to check it.
+6. On the sign-in screen, use **Forgot password?** with your own account to check it.
 
-Without your own domain, Brevo sends from one of its own addresses in place of a Gmail address,
-so the email may land in spam. A domain you own fixes that.
-Without these three settings, the app works as before and reset says it is not set up.
+If no email arrives, look in the Vercel logs for `/mail` and the Render logs for `Could not send email`.
+Without these settings, the app works as before and reset says it is not set up.
 
 ## Install on a phone
 Open the Vercel URL in Chrome (Android) or Safari (iPhone), then "Add to Home screen".

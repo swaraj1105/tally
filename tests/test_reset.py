@@ -109,7 +109,7 @@ def test_new_password_must_be_8_characters(c, mail):
 
 
 def test_without_email_settings_it_says_so(monkeypatch):
-    for name in ("BREVO_API_KEY", "MAIL_FROM", "APP_URL"):
+    for name in ("MAIL_SECRET", "APP_URL"):
         monkeypatch.delenv(name, raising=False)
     r = forgot(TestClient(create_app("sqlite://", SECRET)))
     assert r.status_code == 503 and "not set up" in r.json()["detail"]
