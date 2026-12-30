@@ -10,6 +10,7 @@ import AddView from "@/components/desktop/AddView";
 import InsightsView from "@/components/desktop/InsightsView";
 import MonthView from "@/components/desktop/MonthView";
 import Rail from "@/components/desktop/Rail";
+import Splash from "@/components/Splash";
 import Toast from "@/components/Toast";
 import { useDataVersion, useDesktop, useMonthData, useToday } from "@/lib/hooks";
 import { LoggerProvider, useLogger } from "@/lib/logger";
@@ -59,7 +60,7 @@ export default function Home() {
     // The key gives this form a clean start, with nothing carried over from the sign-in form.
     return <AuthScreen key="reset" resetToken={resetToken} onLeaveReset={leaveReset} onDone={() => { leaveReset(); load(); }} />;
   }
-  if (user === undefined) return <main className="min-h-dvh" aria-busy="true" />;
+  if (user === undefined) return <Splash />;
   if (user === null) return <AuthScreen onDone={load} />;
   return <Shell email={user.email} onSignOut={async () => { await api.logout().catch(() => {}); rememberUser(null); setUser(null); }} />;
 }
