@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { useEscape } from "@/lib/useEscape";
+import { toggleTheme, useDarkTheme } from "@/lib/theme";
 
 export default function AccountSheet({ email, onClose, onSignOut }: {
   email: string; onClose: () => void; onSignOut: () => void;
 }) {
   useEscape(onClose);
+  const dark = useDarkTheme();
   const { categories, add: addCategory, remove: removeCategory } = useCategories();
   const [catName, setCatName] = useState("");
   const [catMsg, setCatMsg] = useState("");
@@ -142,6 +144,10 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
           <button type="button" onClick={() => setPw({ ...pw, open: true, msg: "" })}
             className="mb-2 w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold">Change password</button>
         )}
+
+        {/* On a desktop the same switch sits in the side rail. */}
+        <button type="button" onClick={toggleTheme}
+          className="mb-2 w-full rounded-xl border border-line py-2.5 text-[13px] font-semibold lg:hidden">{dark ? "Light mode" : "Dark mode"}</button>
 
         <a href="/api/export.csv" download
           className="mb-2 block w-full rounded-xl border border-line py-2.5 text-center text-[13px] font-semibold">Download my data (CSV)</a>

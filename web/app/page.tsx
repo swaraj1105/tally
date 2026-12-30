@@ -18,6 +18,7 @@ import MonthScreen from "@/components/MonthScreen";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { CategoriesProvider } from "@/lib/categories";
 import { isoDay, monthOf } from "@/lib/format";
+import { paintBar } from "@/lib/theme";
 import { isOffline, rememberedUser, rememberUser } from "@/lib/offline";
 
 export default function Home() {
@@ -35,6 +36,9 @@ export default function Home() {
       setUser(email ? { email } : null);
     }
   }, []);
+
+  // The saved theme also has to colour the browser bar, whichever screen opens first.
+  useEffect(() => { paintBar(); }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => { rememberUser(null); setUser(null); });

@@ -17,10 +17,11 @@
   --hf0: #191716; --hf1: #191716; --hf2: #191716; --hf3: #191716; --hf4: #faf8f4;
   --radius-cell: 10px;
   --radius-card: 18px;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141413;
     --card: #1e1e1c;
     --muted-bg: #272724;
@@ -34,6 +35,20 @@
     --hf0: #faf8f4; --hf1: #faf8f4; --hf2: #faf8f4; --hf3: #faf8f4; --hf4: #191716;
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #141413;
+  --card: #1e1e1c;
+  --muted-bg: #272724;
+  --ink: #f4f1ea;
+  --muted: #9e9a90;
+  --border: #2f2e2a;
+  --accent: #df8a64;
+  --accent-ink: #191716;
+  --rail: #171513;
+  --h0: #242220; --h1: #3d2b22; --h2: #623d2b; --h3: #9b5839; --h4: #df8a64;
+  --hf0: #faf8f4; --hf1: #faf8f4; --hf2: #faf8f4; --hf3: #faf8f4; --hf4: #191716;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -74,12 +89,23 @@ body { -webkit-font-smoothing: antialiased; }
   .font-display, .lg\:font-display { font-family: 'Fraunces Variable', Georgia, serif; }
 }
 @media (min-width: 1024px) and (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141311; --card: #1c1a17; --rail: #171513; --muted-bg: #25221e;
     --ink: #f5f1e9; --muted: #a69e92; --border: #2d2a25;
     --accent: #d47a53; --accent-ink: #1c1a17;
     --h0: #22201c; --h1: #3e281f; --h2: #683b28; --h3: #a65232; --h4: #d47a53;
     --hf0: #a69e92; --hf1: #f2d5c4; --hf2: #fcece2; --hf3: #ffffff; --hf4: #1c1a17;
+    color-scheme: dark;
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-theme="dark"] {
+    --bg: #141311; --card: #1c1a17; --rail: #171513; --muted-bg: #25221e;
+    --ink: #f5f1e9; --muted: #a69e92; --border: #2d2a25;
+    --accent: #d47a53; --accent-ink: #1c1a17;
+    --h0: #22201c; --h1: #3e281f; --h2: #683b28; --h3: #a65232; --h4: #d47a53;
+    --hf0: #a69e92; --hf1: #f2d5c4; --hf2: #fcece2; --hf3: #ffffff; --hf4: #1c1a17;
+    color-scheme: dark;
   }
 }
 

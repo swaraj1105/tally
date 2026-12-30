@@ -4,6 +4,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces";
 import "./globals.css";
 import RegisterSW from "@/components/RegisterSW";
+import { themeScript } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
   title: "Tally",
@@ -25,7 +26,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body className="font-sans min-h-dvh">{children}<RegisterSW /></body>
     </html>
   );
