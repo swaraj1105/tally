@@ -8,10 +8,10 @@ import { useLogger } from "@/lib/logger";
 export default function EntryRow({ entry, showRaw, onCategory, onEdit }: {
   entry: Entry; showRaw?: boolean; onCategory: () => void; onEdit: () => void;
 }) {
-  const { remove } = useLogger();
+  const { remove, rowClass } = useLogger();
   const action = "flex h-7 w-7 items-center justify-center rounded-lg text-muted opacity-0 hover:bg-muted-bg focus-visible:opacity-100 group-hover:opacity-100";
   return (
-    <li className={`group flex items-center justify-between gap-4 ${showRaw ? "py-3.5" : "py-2.5"}`}>
+    <li className={`group flex items-center justify-between gap-4 ${showRaw ? "py-3.5" : "py-2.5"} ${rowClass(entry.id)}`}>
       <div className="flex min-w-0 items-center gap-3">
         {showRaw && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--h3)" }} />}
         <div className="min-w-0">

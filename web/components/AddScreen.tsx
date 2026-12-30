@@ -5,6 +5,7 @@ import { api, type Entry } from "@/lib/api";
 import { dayHeading, inr, monthOf, relativeLabel, relativeShort, TIER_WORDS } from "@/lib/format";
 import { usePreview, useWeek } from "@/lib/hooks";
 import { useLogger } from "@/lib/logger";
+import { useSwipe } from "@/lib/useSwipe";
 import CategoryPicker from "./CategoryPicker";
 import CategoryTip, { useCategoryTip } from "./CategoryTip";
 import EditForm from "./EditForm";
@@ -19,13 +20,22 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [hint, setHint] = useState("");
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, remove, offline, waiting } = useLogger();
+  const { log: save, remove, offline, waiting, rowClass } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const preview = usePreview(text, selected, today);
   const [tip, dismissTip] = useCategoryTip();
 
   const thisWeek = week.includes(today);
   const weekTitle = thisWeek ? "This week" : `${relativeShort(week[0])} to ${relativeShort(week[6])}`;
+
+  // Arrows and swipes move a week at a time, and the new week slides in from that side.
+  const [slide, setSlide] = useState("");
+  function moveWeek(by: -1 | 1) {
+    if (by > 0 && thisWeek) return;
+    setSlide(by < 0 ? "slide-prev" : "slide-next");
+    setSelected(by < 0 ? prevWeekDay : nextWeekDay);
+  }
+  const swipe = useSwipe(() => moveWeek(-1), () => moveWeek(1));
 
   async function log(note: string) {
     setHint("");
@@ -50,10 +60,10 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="mb-3.5 flex items-center justify-between">
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setSelected(prevWeekDay)} aria-label="Previous week"
+          <button type="button" onClick={() => moveWeek(-1)} aria-label="Previous week"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted">‹</button>
           <h1 className="text-[21px] font-bold tracking-tight">{weekTitle}</h1>
-          <button type="button" disabled={thisWeek} onClick={() => setSelected(nextWeekDay)} aria-label="Next week"
+          <button type="button" disabled={thisWeek} onClick={() => moveWeek(1)} aria-label="Next week"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-bold text-muted disabled:opacity-30">›</button>
         </div>
         <div className="flex items-center gap-2">
@@ -65,7 +75,9 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
         </div>
       </header>
 
-      <div className="mb-5 grid grid-cols-7 gap-1.5">
+      {/* The week and its total can be swiped. */}
+      <div {...swipe}>
+      <div key={week[0]} className={`mb-5 grid grid-cols-7 gap-1.5 ${slide}`}>
         {week.map((d, i) => {
           const t = d > today ? 0 : tier(dailyTotals[d] ?? 0);
           const future = d > today;
@@ -102,6 +114,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           <span className="font-semibold text-ink">{relativeLabel(selected, today)}</span>, {TIER_WORDS[selTier]}
         </div>
       </section>
+      </div>
 
       <form data-tour="note" onSubmit={(e) => { e.preventDefault(); log(text); }}
         className="flex min-h-[52px] items-center gap-2 border-[1.5px] bg-card p-2 pl-4 focus-within:!border-accent"
@@ -162,7 +175,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>
         </div>
         {tip && dayEntries.length > 0 && <CategoryTip verb="Tap" onDismiss={dismissTip} />}
-        <ul className="space-y-2">
+        <ul key={selected} className="anim-in space-y-2">
           {loaded && dayEntries.length === 0 && (
             <li className="border border-dashed border-line p-6 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>
               Nothing logged for {relativeLabel(selected, today)}.<br />Type a note above to add the first one.
@@ -174,7 +187,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                 <EditForm entry={e} today={today} onDone={() => setEditing(null)} />
               </li>
             ) : (
-            <li key={e.id} className="anim-in relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3"
+            <li key={e.id} className={`relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3 ${rowClass(e.id)}`}
               style={{ borderRadius: "var(--radius-card)" }}>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-[14px] font-semibold">{e.merchant}</span>

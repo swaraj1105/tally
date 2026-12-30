@@ -150,3 +150,26 @@ export function useInsightsData(month: string, today: string) {
 
   return { ins, data, previous, entries, budgets, failed, ready: ins?.month === month && data?.month === month };
 }
+
+export const SEARCH_LIMIT = 100; // the API returns this many matches at most
+
+/** Entries from any month that match the words typed. */
+export function useSearch(query: string) {
+  const version = useDataVersion();
+  const words = query.trim();
+  const [found, setFound] = useState<{ words: string; entries: Entry[]; failed: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!words) { setFound(null); return; }
+    let stale = false;
+    const t = setTimeout(() => {
+      api.search(words)
+        .then((entries) => { if (!stale) setFound({ words, entries, failed: false }); })
+        .catch(() => { if (!stale) setFound({ words, entries: [], failed: true }); });
+    }, 200);
+    return () => { stale = true; clearTimeout(t); };
+  }, [words, version]);
+
+  // The last results stay on screen while the next ones load, so the list does not blink as you type.
+  return { active: words !== "", entries: found?.entries ?? [], ready: found?.words === words, failed: found?.words === words && found.failed };
+}

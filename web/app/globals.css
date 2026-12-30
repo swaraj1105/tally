@@ -72,6 +72,22 @@ body { -webkit-font-smoothing: antialiased; }
 .anim-in { animation: fade-slide 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .anim-in { animation: none; } }
 
+/* The next week or month comes in from the side it was swiped from. */
+@keyframes from-left { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(16px); } }
+.slide-prev { animation: from-left 0.22s ease-out; }
+.slide-next { animation: from-right 0.22s ease-out; }
+/* An entry that was just added, and one that is being deleted. */
+@keyframes row-new { from { opacity: 0; transform: translateY(-8px); background-color: var(--muted-bg); } 25% { opacity: 1; transform: none; background-color: var(--muted-bg); } }
+.row-new { animation: row-new 1.4s ease-out; }
+@keyframes row-out {
+  from { max-height: 7rem; }
+  60% { opacity: 0; transform: translateX(-32px); }
+  to { max-height: 0; min-height: 0; margin-block: 0; padding-block: 0; border-block-width: 0; opacity: 0; transform: translateX(-32px); }
+}
+.row-out { animation: row-out 0.28s ease-in forwards; overflow: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .slide-prev, .slide-next, .row-new, .row-out { animation: none; } }
+
 @layer base {
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }

@@ -16,6 +16,7 @@ type Value = {
   log: (note: string, day: string) => Promise<Result>;
   offline: boolean;
   waiting: number;
+  rowClass: (id: number) => string;
 };
 
 const Ctx = createContext<Value | null>(null);
@@ -33,6 +34,20 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
   const [offline, setOffline] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // Rows just added are highlighted, and rows being removed slide away without waiting for the server.
+  const [fresh, setFresh] = useState<number[]>([]);
+  const [leaving, setLeaving] = useState<number[]>([]);
+  const freshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const arrived = useCallback((ids: number[]) => {
+    // An id can be used again after a delete, and a new row must not stay hidden.
+    setLeaving((l) => l.filter((id) => !ids.includes(id)));
+    setFresh(ids);
+    clearTimeout(freshTimer.current);
+    freshTimer.current = setTimeout(() => setFresh([]), 4000);
+  }, []);
+  const stay = useCallback((ids: number[]) => setLeaving((l) => l.filter((id) => !ids.includes(id))), []);
+  const rowClass = useCallback((id: number) => (leaving.includes(id) ? "row-out" : fresh.includes(id) ? "row-new" : ""), [fresh, leaving]);
+
   const showToast = useCallback((t: Toast) => {
     setToast(t);
     clearTimeout(timer.current);
@@ -46,6 +61,7 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
       const added = await api.add(note, day, today, key);
       const first = added[0];
       const total = added.reduce((n, e) => n + e.amount, 0);
+      arrived(added.map((e) => e.id));
       showToast({
         text: added.length === 1 ? `Logged ${inr(first.amount)} · ${first.category}` : `Logged ${added.length} items · ${inr(total)}`,
         undoIds: added.map((e) => e.id),
@@ -59,27 +75,33 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
       showToast({ text: "Saved on this phone. It will sync when you are back online." });
       return { ok: true };
     }
-  }, [email, today, showToast]);
+  }, [email, today, showToast, arrived]);
 
   const undo = useCallback(async () => {
     if (!toast?.undoIds && !toast?.deleted) return;
     setToast(null);
     try {
-      if (toast.deleted) await api.restore(toast.deleted);
-      else await Promise.all(toast.undoIds!.map((id) => api.remove(id)));
+      if (toast.deleted) arrived([(await api.restore(toast.deleted)).id]);
+      else {
+        setLeaving((l) => [...l, ...toast.undoIds!]);
+        await Promise.all(toast.undoIds!.map((id) => api.remove(id)));
+      }
     } catch {
+      stay(toast.undoIds ?? []);
       showToast({ ...toast, text: "Could not undo. Try again." });
     }
-  }, [toast, showToast]);
+  }, [toast, showToast, arrived, stay]);
 
   const remove = useCallback(async (entry: Entry) => {
+    setLeaving((l) => [...l, entry.id]);
     try {
       await api.remove(entry.id);
       showToast({ text: `Deleted ${entry.merchant} · ${inr(entry.amount)}`, deleted: entry });
     } catch {
+      stay([entry.id]);
       showToast({ text: "Could not delete. Try again." });
     }
-  }, [showToast]);
+  }, [showToast, stay]);
 
   // Send notes typed offline: when the app opens, when the connection returns, and while some still wait.
   const sync = useCallback(async () => {
@@ -87,6 +109,7 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
     const { synced, dropped } = await flush(email);
     setWaiting(pendingFor(email).length);
     if (synced + dropped === 0) return;
+    setLeaving([]);
     showToast({
       text: synced ? `Synced ${synced} ${synced === 1 ? "note" : "notes"} from this phone` : "A note saved on this phone could not be read and was removed",
     });
@@ -110,6 +133,9 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
     };
   }, [sync]);
 
-  const value = useMemo(() => ({ toast, showToast, undo, remove, log, offline, waiting }), [toast, showToast, undo, remove, log, offline, waiting]);
+  const value = useMemo(
+    () => ({ toast, showToast, undo, remove, log, offline, waiting, rowClass }),
+    [toast, showToast, undo, remove, log, offline, waiting, rowClass],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

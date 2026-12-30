@@ -63,6 +63,10 @@ export function tierLegend(dailyTotals: number[]) {
 
 export const TIER_WORDS = ["no spend yet", "a quiet day", "a light day", "a middling day", "a heavy day"];
 
+/** A day heading that adds the year when it is not this year's. */
+export const searchHeading = (iso: string, today: string) =>
+  iso.slice(0, 4) === today.slice(0, 4) ? dayHeading(iso, today) : `${dayHeading(iso, today)} ${iso.slice(0, 4)}`;
+
 export const relativeShort = (iso: string) =>
   fromIso(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 

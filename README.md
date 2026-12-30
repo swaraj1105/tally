@@ -22,6 +22,8 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 - **Categories you can extend.** Eight built in (Food, Groceries, Transport, Bills, Shopping, Health, Entertainment, Other), plus up to 12 of your own. Make one from the category sheet on any entry or from the account sheet. Once it exists, write its name in a note to use it: `kibble 600 pet care`.
 - **Heatmap calendar.** Each day is one of five colors, scaled to your own spending.
 - **Insights in sentences.** Biggest category, change on last month, top merchant, heaviest day, no-spend days.
+- **Search everything.** Find old entries from the Month screen by merchant, note, category or exact amount. It looks across every month.
+- **Swipe on phones.** Swipe the week strip to change week, and swipe the Month or Insights screen to change month.
 - **Budgets.** A monthly limit per category, highlighted once you pass 80% of it.
 - **Many users.** Every account only sees its own data.
 - **Your data stays yours.** Export everything as CSV, change or reset your password, or delete the account and all its data.
@@ -36,7 +38,7 @@ Type what you spend, in your own words. Tally reads the amount, the day, the mer
 | Database | SQLite for local use, Postgres in production |
 | Web | Next.js, React, TypeScript, Tailwind |
 | Sign in | Password hashed with scrypt, session in an HttpOnly cookie |
-| Tests | pytest: 338 tests |
+| Tests | pytest: 377 tests |
 | CI | GitHub Actions: tests on Python 3.10, 3.12 and Postgres 16, plus a web build |
 | Hosting | Neon (database), Render (API), Vercel (web) |
 
@@ -90,7 +92,7 @@ Interactive docs are at `/docs` on a running API.
 | `POST /auth/password`, `POST /auth/delete` | Change password, delete the account. |
 | `GET /me` | The signed-in user. |
 | `POST /parse`, `POST /parse/items` | Show how a note would be read, saving nothing. The second returns one item per expense. |
-| `POST /entries`, `POST /entries/items`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`), edit and remove entries. |
+| `POST /entries`, `POST /entries/items`, `GET /entries`, `PUT /entries/{id}`, `DELETE /entries/{id}` | Add, list (filter by `month`, `day`, `category`, or search with `q`, which returns at most 100), edit and remove entries. |
 | `PATCH /entries/{id}` | Set a category and teach Tally that merchant. |
 | `GET /categories`, `POST /categories`, `DELETE /categories/{name}` | The built-in and your own categories. Removing one moves its entries to Other. |
 | `GET /rules`, `DELETE /rules/{merchant}` | See and forget what Tally learned. |
