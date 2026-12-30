@@ -105,7 +105,7 @@ Interactive docs are at `/docs` on a running API.
 - Login attempts are counted in memory, which is enough for one server instance.
 - There is no email check at sign-up yet.
 - Amounts are whole rupees.
-- Offline, the entry list and the Month and Insights screens are empty, because they need the server. Only adding notes works.
+- Offline, only adding notes works. Screens you already opened keep showing what they last loaded, and after a reload the lists are empty because they need the server.
 - The parser is rule based, so a merchant it does not know falls under Other until you teach it or name a category in the note.
 - There are no recurring entries yet, so rent and subscriptions are typed each month.
 - The tests cover the API. The web app is type-checked and built in CI but has no automated tests.

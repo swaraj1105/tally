@@ -125,7 +125,7 @@ body { -webkit-font-smoothing: antialiased; }
   }
 }
 
-.kbd { font-family: ui-monospace, monospace; font-size: 10px; line-height: 1.4; padding: 1px 5px; border-radius: 5px; background: var(--muted-bg); border: 1px solid var(--border); color: var(--muted); }
+.kbd { font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.4; padding: 1px 5px; border-radius: 5px; background: var(--muted-bg); border: 1px solid var(--border); color: var(--muted); }
 .heat { transition: transform 0.14s ease-out; }
 .heat:not(:disabled):hover { transform: translateY(-1px); }
 .heat-selected { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }

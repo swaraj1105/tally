@@ -62,7 +62,7 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
             {spent && budgets[c] ? (
               <div className="mt-1.5">
                 <div className="h-[3px] overflow-hidden rounded-full bg-muted-bg"><div className="h-full rounded-full" style={{ width: `${Math.min(100, ((spent[c] ?? 0) * 100) / budgets[c]!)}%`, background: "var(--h3)" }} /></div>
-                <div className="tnum mt-1 flex justify-between text-[11px] text-muted">
+                <div className="tnum mt-1 flex justify-between text-[12px] text-muted">
                   <span>{inr(spent[c] ?? 0)} spent</span>
                   <span>{(spent[c] ?? 0) > budgets[c]! ? `${inr((spent[c] ?? 0) - budgets[c]!)} over` : `${inr(budgets[c]! - (spent[c] ?? 0))} left`}</span>
                 </div>

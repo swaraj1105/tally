@@ -46,13 +46,15 @@ export default function InsightsView({ today }: { today: string }) {
     setTimeout(() => setCopied(""), 2000);
   }
 
-  const button = "rounded-lg border border-line bg-card px-2.5 py-1 text-[11.5px] font-medium text-muted disabled:opacity-30";
+  const button = "rounded-lg border border-line bg-card px-2.5 py-1 text-[12px] font-medium text-muted disabled:opacity-30";
   const counts = full ? tierCounts(full.data) : [];
+  // With nothing logged last month, every row would only say "new".
+  const compare = (previous?.total ?? 0) > 0;
 
   return (
     <div className="anim-in max-w-[720px] pt-4">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{monthLabel(month)} · Insights</span>
+        <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-muted">{monthLabel(month)} · Insights</span>
         <div className="flex gap-2">
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={button}>‹</button>
           <button type="button" disabled={month >= monthOf(today)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className={button}>›</button>
@@ -74,12 +76,12 @@ export default function InsightsView({ today }: { today: string }) {
 
           <div className="mt-10 grid grid-cols-2 gap-10 border-t border-line pt-8">
             <section>
-              <h2 className="mb-4 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-muted">Top merchants</h2>
+              <h2 className="mb-4 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Top merchants</h2>
               <ul className="space-y-3">
                 {merchants.map((m) => (
                   <li key={m.name}>
                     <div className="flex justify-between gap-2 text-[13.5px]">
-                      <span className="min-w-0 truncate"><strong>{m.name}</strong> <span className="ml-1 text-[11.5px] text-muted">{m.count} {m.count === 1 ? "entry" : "entries"}</span></span>
+                      <span className="min-w-0 truncate"><strong>{m.name}</strong> <span className="ml-1 text-[12px] text-muted">{m.count} {m.count === 1 ? "entry" : "entries"}</span></span>
                       <span className="tnum">{inr(m.amount)}</span>
                     </div>
                     <div className="mt-1 h-[3px] rounded-full bg-muted-bg"><div className="h-full rounded-full" style={{ width: `${(m.amount * 100) / merchants[0].amount}%`, background: "var(--h3)" }} /></div>
@@ -88,7 +90,7 @@ export default function InsightsView({ today }: { today: string }) {
               </ul>
             </section>
             <section>
-              <h2 className="mb-4 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-muted">By category vs {prevName}</h2>
+              <h2 className="mb-4 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">By category{compare && ` vs ${prevName}`}</h2>
               <ul className="divide-y divide-line">
                 {names.filter((c) => (full.data.category_totals[c] ?? 0) > 0).sort((a, b) => full.data.category_totals[b] - full.data.category_totals[a]).map((c) => {
                   const now = full.data.category_totals[c];
@@ -96,9 +98,9 @@ export default function InsightsView({ today }: { today: string }) {
                   const change = before ? Math.round(((now - before) * 100) / before) : null;
                   return (
                     <li key={c} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-                      <span>{c} <span className="tnum ml-1 text-[11.5px] text-muted">{Math.round((now * 100) / full.data.total)}%</span></span>
+                      <span>{c} <span className="tnum ml-1 text-[12px] text-muted">{Math.round((now * 100) / full.data.total)}%</span></span>
                       <span className="flex items-center gap-7">
-                        <span className="tnum text-[11.5px] text-muted">{change === null ? "new" : change === 0 ? "→ flat" : `${change > 0 ? "↑" : "↓"} ${Math.abs(change)}%`}</span>
+                        {compare && <span className="tnum text-[12px] text-muted">{change === null ? "new" : change === 0 ? "→ flat" : `${change > 0 ? "↑" : "↓"} ${Math.abs(change)}%`}</span>}
                         <span className="tnum w-[72px] text-right">{inr(now)}</span>
                       </span>
                     </li>
@@ -112,7 +114,7 @@ export default function InsightsView({ today }: { today: string }) {
             <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={counts.map((c, i) => `${c} ${TIER_NAMES[i]}`).join(", ")}>
               {counts.map((c, i) => c > 0 && <div key={i} className="h-full" style={{ width: `${(c / full.ins.days_counted) * 100}%`, background: `var(--h${i})` }} />)}
             </div>
-            <div className="tnum mt-2.5 flex flex-wrap gap-x-3 text-[11px] text-muted">{counts.map((c, i) => <span key={i}>{c} {TIER_NAMES[i]}</span>)}</div>
+            <div className="tnum mt-2.5 flex flex-wrap gap-x-3 text-[12px] text-muted">{counts.map((c, i) => <span key={i}>{c} {TIER_NAMES[i]}</span>)}</div>
           </div>
         </>
       )}

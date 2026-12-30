@@ -13,7 +13,7 @@ import Rail from "@/components/desktop/Rail";
 import Splash from "@/components/Splash";
 import Toast from "@/components/Toast";
 import Tour from "@/components/Tour";
-import { useDataVersion, useDesktop, useMonthData, useToday } from "@/lib/hooks";
+import { forgetSaved, useDataVersion, useDesktop, useMonthData, usePrefetch, useToday } from "@/lib/hooks";
 import { LoggerProvider, useLogger } from "@/lib/logger";
 import InsightsScreen from "@/components/InsightsScreen";
 import MonthScreen from "@/components/MonthScreen";
@@ -68,6 +68,9 @@ export default function Home() {
 
 function Shell({ userId, email, onSignOut }: { userId?: number; email: string; onSignOut: () => void }) {
   const today = useToday();
+  usePrefetch(today);
+  // Signing out leaves nothing of this account in memory.
+  useEffect(() => forgetSaved, []);
   return (
     <CategoriesProvider>
       <LoggerProvider email={email} today={today}>

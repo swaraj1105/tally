@@ -5,6 +5,7 @@ import { fromIso, inr, monthLabel, monthOf, shiftMonth } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import { useInsightsData } from "@/lib/hooks";
 import { budgetWarnings, TIER_NAMES, tierCounts } from "@/lib/insights";
+import Loading from "./Loading";
 import MonthHeader from "./MonthHeader";
 import { useSwipe } from "@/lib/useSwipe";
 
@@ -67,7 +68,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
       <MonthHeader month={month} today={today} onChange={goTo} initials={initials} onAccount={onAccount} subtitle="Insights" />
 
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load insights. Check your connection and try again.</p>}
-      {!ready && !failed && <div aria-busy="true" className="h-64" />}
+      {!ready && !failed && <Loading />}
 
       <div key={month} className={ready ? slide || "anim-in" : ""}>
       {ready && ins && !cat && (
@@ -102,7 +103,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
               aria-label={counts.map((c, i) => `${c} ${TIER_NAMES[i]}`).join(", ")}>
               {counts.map((c, i) => c > 0 && <div key={i} className="h-full" style={{ width: `${(c / ins.days_counted) * 100}%`, background: `var(--h${i})` }} />)}
             </div>
-            <div className="tnum mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+            <div className="tnum mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
               {counts.map((c, i) => <span key={i}>{c} {TIER_NAMES[i]}</span>)}
             </div>
           </div>
