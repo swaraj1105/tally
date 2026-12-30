@@ -18,6 +18,7 @@ export default function AuthScreen({ onDone, resetToken, onLeaveReset }: {
   const [sent, setSent] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +46,7 @@ export default function AuthScreen({ onDone, resetToken, onLeaveReset }: {
     setError("");
     setSent("");
     setPassword("");
+    setReveal(false);
   }
 
   const link = "font-semibold text-ink underline";
@@ -80,13 +82,23 @@ export default function AuthScreen({ onDone, resetToken, onLeaveReset }: {
           </label>
         )}
         {mode !== "forgot" && (
-          <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-muted">{mode === "reset" ? "New password" : "Password"}</span>
-            <input id="password" type="password" required minLength={8}
-              autoComplete={mode === "in" ? "current-password" : "new-password"}
-              value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
+          <div>
+            <label htmlFor="password" className="mb-1 block text-[12px] font-semibold text-muted">{mode === "reset" ? "New password" : "Password"}</label>
+            <div className="relative">
+              <input id="password" type={reveal ? "text" : "password"} required minLength={8}
+                autoComplete={mode === "in" ? "current-password" : "new-password"} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} pr-12`} />
+              <button type="button" onClick={() => setReveal(!reveal)} aria-label={reveal ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="2.8" />
+                  {reveal && <path d="M4 20 20 4" />}
+                </svg>
+              </button>
+            </div>
             {mode !== "in" && <span className="mt-1 block text-[12px] text-muted">At least 8 characters.</span>}
-          </label>
+          </div>
         )}
         {mode === "in" && (
           <p className="text-right text-[12.5px]">
