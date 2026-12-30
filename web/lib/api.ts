@@ -82,6 +82,8 @@ export const api = {
   entries: (query: string) => call<Entry[]>(`/entries?${query}`),
   edit: (id: number, note: string, today: string) => call<Entry>(`/entries/${id}`, { method: "PUT", body: JSON.stringify({ note, today }) }),
   remove: (id: number) => call<void>(`/entries/${id}`, { method: "DELETE" }),
+  restore: ({ day, raw, merchant, amount, category, note }: Entry) =>
+    call<Entry>("/entries/restore", post({ day, raw, merchant, amount, category, note })),
   setCategory: (id: number, category: Category) => call<Entry>(`/entries/${id}`, { method: "PATCH", body: JSON.stringify({ category }) }),
   month: (month: string, today: string) => call<Month>(`/months/${month}?today=${today}`),
   insights: (month: string, today: string) => call<Insights>(`/months/${month}/insights?today=${today}`),

@@ -77,6 +77,16 @@ class NoteIn(BaseModel):
     client_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")  # one per typed note; makes a resend safe
 
 
+class RestoreIn(BaseModel):
+    """A deleted entry, sent back as it was so that Undo does not read the note a second time."""
+    day: date
+    raw: str = Field(max_length=500)
+    merchant: str = Field(min_length=1, max_length=100)
+    amount: int = Field(ge=0, le=MAX_AMOUNT)
+    category: str = Field(min_length=1, max_length=20)
+    note: str = Field(default="", max_length=500)
+
+
 class ParseOut(BaseModel):
     amount: int
     day: date
@@ -451,6 +461,15 @@ def create_app(
                 return existing
             raise
         return rows
+
+    @app.post("/entries/restore", response_model=EntryOut, status_code=201)
+    def restore_entry(body: RestoreIn, db: DB, user: Me):
+        """Put back an entry that was just deleted."""
+        fields = body.model_dump() | {"category": known_category(db, user, body.category)}
+        entry = Entry(user_id=user.id, **fields)
+        db.add(entry)
+        db.commit()
+        return entry
 
     @app.get("/entries", response_model=list[EntryOut])
     def list_entries(

@@ -105,7 +105,7 @@ function Screens({ email, today, onSignOut }: { email: string; today: string; on
       const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ? e.target : null;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         // Inside a note box with text, the browser's own undo must keep working.
-        if (field?.value || !toast?.undoIds) return;
+        if (field?.value || !(toast?.undoIds || toast?.deleted)) return;
         e.preventDefault();
         undo();
         return;

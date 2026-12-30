@@ -1,17 +1,18 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api";
+import { api, type Entry } from "./api";
 import { inr } from "./format";
 import { enqueue, flush, isOffline, newNoteId, pendingFor } from "./offline";
 
-export type Toast = { text: string; undoIds?: number[] };
+export type Toast = { text: string; undoIds?: number[]; deleted?: Entry };
 type Result = { ok: boolean; day?: string; error?: string };
 
 type Value = {
   toast: Toast | null;
   showToast: (t: Toast) => void;
   undo: () => Promise<void>;
+  remove: (entry: Entry) => Promise<void>;
   log: (note: string, day: string) => Promise<Result>;
   offline: boolean;
   waiting: number;
@@ -61,11 +62,24 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
   }, [email, today, showToast]);
 
   const undo = useCallback(async () => {
-    const ids = toast?.undoIds;
-    if (!ids) return;
+    if (!toast?.undoIds && !toast?.deleted) return;
     setToast(null);
-    await Promise.all(ids.map((id) => api.remove(id)));
-  }, [toast]);
+    try {
+      if (toast.deleted) await api.restore(toast.deleted);
+      else await Promise.all(toast.undoIds!.map((id) => api.remove(id)));
+    } catch {
+      showToast({ ...toast, text: "Could not undo. Try again." });
+    }
+  }, [toast, showToast]);
+
+  const remove = useCallback(async (entry: Entry) => {
+    try {
+      await api.remove(entry.id);
+      showToast({ text: `Deleted ${entry.merchant} · ${inr(entry.amount)}`, deleted: entry });
+    } catch {
+      showToast({ text: "Could not delete. Try again." });
+    }
+  }, [showToast]);
 
   // Send notes typed offline: when the app opens, when the connection returns, and while some still wait.
   const sync = useCallback(async () => {
@@ -96,6 +110,6 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
     };
   }, [sync]);
 
-  const value = useMemo(() => ({ toast, showToast, undo, log, offline, waiting }), [toast, showToast, undo, log, offline, waiting]);
+  const value = useMemo(() => ({ toast, showToast, undo, remove, log, offline, waiting }), [toast, showToast, undo, remove, log, offline, waiting]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

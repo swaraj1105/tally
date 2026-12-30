@@ -18,7 +18,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [hint, setHint] = useState("");
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, offline, waiting } = useLogger();
+  const { log: save, remove, offline, waiting } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const preview = usePreview(text, selected, today);
 
@@ -33,8 +33,8 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     if (result.day && result.day <= today) setSelected(result.day);
   }
 
-  async function remove(id: number) {
-    await api.remove(id);
+  async function removeEntry(entry: Entry) {
+    await remove(entry);
     setPopover(null);
   }
 
@@ -186,7 +186,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                   className="flex h-8 w-8 items-center justify-center text-muted">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
                 </button>
-                <button type="button" onClick={() => remove(e.id)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
+                <button type="button" onClick={() => removeEntry(e)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
                   className="flex h-8 w-8 items-center justify-center text-[16px] leading-none text-muted">×</button>
               </div>
             </li>
