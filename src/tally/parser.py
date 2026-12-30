@@ -61,6 +61,37 @@ def _clamp_day(year: int, month: int, day: int) -> date | None:
         return None
 
 
+def _past_date(today: date, month: int, day: int) -> date | None:
+    """A day and month with no year means the latest one that has already happened."""
+    d = _clamp_day(today.year, month, day)
+    return d if d and d <= today else _clamp_day(today.year - 1, month, day)
+
+
+def _past_day_of_month(today: date, day: int) -> date | None:
+    """"the 28th" means this month's, or the last month that had a 28th if that is still ahead."""
+    year, month = today.year, today.month
+    for _ in range(3):
+        d = _clamp_day(year, month, day)
+        if d and d <= today:
+            return d
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    return None
+
+
+# Short weekday names that are also ordinary words ("sun pharmacy", "wed gift").
+_AMBIGUOUS_DAYS = {"sun", "sat", "wed"}
+
+
+def _find_weekday(text: str) -> re.Match[str] | None:
+    """A weekday in the text. An ambiguous one counts only after "on"/"last" or as the last word."""
+    for m in _RE_WEEKDAY.finditer(text):
+        plain = m.group(0).lower() == m.group(1).lower()
+        if m.group(1).lower() in _AMBIGUOUS_DAYS and plain and text[m.end():].strip(" .,!"):
+            continue
+        return m
+    return None
+
+
 def _extract_date(text: str, today: date) -> tuple[date | None, str]:
     """Find a date phrase, return (date or None, text with the phrase removed)."""
     if m := _RE_YESTERDAY.search(text):
@@ -68,22 +99,22 @@ def _extract_date(text: str, today: date) -> tuple[date | None, str]:
     if m := _RE_TODAY.search(text):
         return today, text[: m.start()] + " " + text[m.end():]
     if m := _RE_DAY_MONTH.search(text):
-        d = _clamp_day(today.year, MONTHS[m.group(2).lower()], int(m.group(1)))
+        d = _past_date(today, MONTHS[m.group(2).lower()], int(m.group(1)))
         if d:
             return d, text[: m.start()] + " " + text[m.end():]
     if m := _RE_MONTH_DAY.search(text):
-        d = _clamp_day(today.year, MONTHS[m.group(1).lower()], int(m.group(2)))
+        d = _past_date(today, MONTHS[m.group(1).lower()], int(m.group(2)))
         if d:
             return d, text[: m.start()] + " " + text[m.end():]
     if m := _RE_ORDINAL.search(text):
-        d = _clamp_day(today.year, today.month, int(m.group(1)))
+        d = _past_day_of_month(today, int(m.group(1)))
         if d:
             return d, text[: m.start()] + " " + text[m.end():]
     if m := _RE_SLASH.search(text):
-        d = _clamp_day(today.year, int(m.group(2)), int(m.group(1)))
+        d = _past_date(today, int(m.group(2)), int(m.group(1)))
         if d:
             return d, text[: m.start()] + " " + text[m.end():]
-    if m := _RE_WEEKDAY.search(text):
+    if m := _find_weekday(text):
         back = (today.weekday() - WEEKDAYS[m.group(1).lower()]) % 7 or 7
         return today - timedelta(days=back), text[: m.start()] + " " + text[m.end():]
     return None, text
@@ -93,11 +124,45 @@ def _rupees(value: Decimal) -> int:
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+_RE_MARKED = re.compile(rf"(?:₹|\brs\.?|\binr)\s*(?:{_NUM})|(?:{_NUM})\s*(?:/-|rs\b|rupees?\b)", re.I)
+# Numbers that describe the thing and are not the price: "2 litres", "10 kg", "iphone 15".
+_RE_QUANTITY = re.compile(
+    rf"(?<![\d.,])(?:{_NUM})(?=\s*(?:l|ltr|litres?|liters?|ml|g|gm|gms|grams?|kgs?|km|kms|pcs?|pieces?|"
+    r"plates?|people|persons?|days?|months?|gb|tb|x)\b)",
+    re.I,
+)
+_RE_MODEL = re.compile(r"(\b(?:iphone|ipad|pixel|galaxy|redmi|oneplus|iqoo|ps|windows)\s*)(\d{1,2})(?![\d.,]|\s*k\b)", re.I)
+# Stand-ins for digits, so that hidden numbers are not read as amounts and can be put back.
+_HIDE = str.maketrans("0123456789", "".join(chr(0xE000 + i) for i in range(10)))
+_SHOW = {0xE000 + i: str(i) for i in range(10)}
+
+
+def _hide_quantities(text: str) -> str:
+    text = _RE_QUANTITY.sub(lambda m: m.group(0).translate(_HIDE), text)
+    return _RE_MODEL.sub(lambda m: m.group(1) + m.group(2).translate(_HIDE), text)
+
+
+def _amount_match(text: str) -> re.Match[str] | None:
+    """The number that is the price: one marked as money, or else the largest that is not a quantity."""
+    if marked := _RE_MARKED.search(text):
+        return _RE_AMOUNT.search(text, marked.start())
+    # Hiding keeps the length, so a match on the hidden text points at the same place in the real one.
+    found = list(_RE_AMOUNT.finditer(_hide_quantities(text).translate({k: "#" for k in _SHOW}))) \
+        or list(_RE_AMOUNT.finditer(text))
+    if not found:
+        return None
+    # In a list ("chai 20, samosa 30") only the first item's numbers compete.
+    if stop := _RE_SPLIT.search(text, found[0].end()):
+        found = [m for m in found if m.start() < stop.start()]
+    best = max(found, key=lambda m: Decimal(m.group(1).replace(",", "")))
+    return _RE_AMOUNT.match(text, best.start())
+
+
 def _extract_amount(text: str) -> tuple[int | None, str]:
     if m := _RE_K.search(text):
         value = _rupees(Decimal(m.group(1).replace(",", "")) * 1000)
         return value, text[: m.start()] + " " + text[m.end():]
-    if m := _RE_AMOUNT.search(text):
+    if m := _amount_match(text):
         value = _rupees(Decimal(m.group(1).replace(",", "")))
         return value, text[: m.start()] + " " + text[m.end():]
     return None, text
@@ -173,7 +238,10 @@ def parse_note(
 
     merchant_idx = next(
         (i for i, t in enumerate(tokens) if is_brand(t)),
-        next((i for i, t in enumerate(tokens) if _lookup(t, learned)), 0),
+        next(
+            (i for i, t in enumerate(tokens) if _lookup(t, learned)),
+            next((i for i, t in enumerate(tokens) if not t.isdigit()), 0),  # "2 samosa": not the 2
+        ),
     )
     merchant_raw = tokens[merchant_idx] if tokens else (named[0] if named else "Expense")
     merchant = merchant_raw[:1].upper() + merchant_raw[1:].lower()
@@ -199,9 +267,11 @@ _RE_CHUNK = re.compile(
 
 def _split_bare(text: str) -> list[str]:
     """Split "chai 20 samosa 30" into items, only when every piece is a clean "words amount"."""
-    chunks = _RE_CHUNK.findall(text)
-    if len(chunks) < 2 or "".join(chunks) != text:
+    hidden = _hide_quantities(text)
+    chunks = _RE_CHUNK.findall(hidden)
+    if len(chunks) < 2 or "".join(chunks) != hidden:
         return [text]
+    chunks = [c.translate(_SHOW) for c in chunks]
     for c in chunks:
         amount, _ = _extract_amount(c)
         if amount is None or amount < 10:
