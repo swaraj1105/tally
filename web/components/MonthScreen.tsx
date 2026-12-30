@@ -174,23 +174,25 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                     const v = data.category_totals[c] ?? 0;
                     const pct = total ? Math.round((v * 100) / total) : 0;
                     const limit = budgets[c];
-                    const used = limit ? Math.round((v * 100) / limit) : 0;
-                    const hot = !!limit && used >= 80;
+                    const hot = !!limit && v * 100 >= limit * 80;
                     const on = filter === c;
                     return (
                       <button key={c} type="button" aria-pressed={on} onClick={() => { setFilter(on ? null : c); setShown(PAGE); }} className="block w-full text-left">
                         <div className="mb-1 flex justify-between text-[12px]">
                           <span className={`font-semibold ${on ? "text-accent" : ""}`}>{c}{" "}
-                            <span className={`tnum ml-1 font-normal ${hot ? "font-semibold text-accent" : "text-muted"}`}>
-                              {limit ? (v > limit ? `over by ${inr(v - limit)}` : `${used}% of ${inr(limit)}`) : `${pct}%`}
-                            </span>
+                            <span className="tnum ml-1 font-normal text-muted">{pct}%</span>
                           </span>
                           <span className="tnum font-bold">{inr(v)}</span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-muted-bg">
                           <div className="h-full rounded-full transition-[width] duration-300"
-                            style={{ width: `${limit ? Math.min(100, used) : pct}%`, background: on || hot ? "var(--accent)" : "var(--h3)" }} />
+                            style={{ width: `${pct}%`, background: on ? "var(--accent)" : "var(--h3)" }} />
                         </div>
+                        {limit ? (
+                          <div className={`tnum mt-1 text-[12px] ${hot ? "font-semibold text-accent" : "text-muted"}`}>
+                            {v > limit ? `Over by ${inr(v - limit)}, budget ${inr(limit)}` : `${inr(limit - v)} left of ${inr(limit)}`}
+                          </div>
+                        ) : null}
                       </button>
                     );
                   })}

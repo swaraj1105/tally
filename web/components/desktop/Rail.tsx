@@ -61,12 +61,13 @@ export default function Rail({ email, today, screen, onChange, onAccount, onBudg
             <span className="tnum">{ready ? `${data?.days_counted}d` : ""}</span>
           </div>
           <div className="tnum mt-0.5 text-[19px] font-bold tracking-tight">{ready ? inr(data?.total ?? 0) : "–"}</div>
+          <div className="text-[10.5px] text-muted">spent this month</div>
           {limit > 0 ? (
             <>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted-bg">
                 <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.min(100, pct)}%` }} />
               </div>
-              <div className="tnum mt-1 flex justify-between text-[10px] text-muted"><span>{pct}% of budgets</span><span>{inr(limit)}</span></div>
+              <div className="tnum mt-1 text-[10.5px] leading-snug text-muted">Budgeted categories: <span className="whitespace-nowrap">{inr(spent)} of {inr(limit)}</span></div>
             </>
           ) : <div className="mt-1 text-[10.5px] text-muted">No budgets set</div>}
         </div>
