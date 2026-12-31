@@ -5,11 +5,12 @@ import { type Parsed } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { dayHeading, daysInMonth, fromIso, inr, mondayOffset, monthLabel, monthOf, relativeLabel, TIER_WORDS } from "@/lib/format";
 import { useMonthData, usePreview, useWeek } from "@/lib/hooks";
-import { useCountUp } from "@/lib/motion";
-import { useLogger } from "@/lib/logger";
+import { useCountUp, useFlip, useSwapClass } from "@/lib/motion";
+import { useLogger, useShown } from "@/lib/logger";
 import CategoryPicker from "../CategoryPicker";
 import CategoryTip, { useCategoryTip } from "../CategoryTip";
 import EditForm from "../EditForm";
+import PendingRows from "../PendingRows";
 import EntryRow from "./EntryRow";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -23,29 +24,49 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
   const [hint, setHint] = useState("");
   const [picking, setPicking] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, offline, waiting } = useLogger();
+  const { log: save, offline, waiting, pending } = useLogger();
   const { week, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
-  const preview = usePreview(text, selected, today);
+  const [preview, reading] = usePreview(text, selected, today);
+  const list = useFlip<HTMLUListElement>();
+  const swap = useSwapClass(selected, "swap-in");
   const [tip, dismissTip] = useCategoryTip();
 
-  async function log(note: string) {
+  // The note shows as a faded row at once. A typed note leaves the box, and comes back if it cannot be saved.
+  async function log(note: string, chip?: string) {
     setHint("");
-    const result = await save(note, selected);
-    if (!result.ok) { setHint(result.error ?? ""); return; }
-    setText("");
-    if (result.day && result.day <= today) setSelected(result.day);
+    const parsed = chip === undefined ? reading : null;
+    let sent = false;
+    const result = await save(note, selected, {
+      parsed, label: chip,
+      onSend: () => {
+        sent = true;
+        if (chip === undefined) setText("");
+        const day = parsed?.[0]?.day;
+        if (day && day <= today) setSelected(day);
+      },
+    });
+    if (result.repeat) return;
+    if (!result.ok) {
+      setHint(result.error ?? "");
+      if (sent && chip === undefined) setText((now) => now || note);
+      return;
+    }
+    if (!sent && chip === undefined) setText("");
+    if (!parsed?.length && result.day && result.day <= today) setSelected(result.day);
   }
 
   const selTotal = dailyTotals[selected] ?? 0;
   const shownTotal = useCountUp(selTotal, loaded ? selected : "");
-  const dayEntries = entries.filter((e) => e.day === selected);
-  const pickingEntry = entries.find((e) => e.id === picking) ?? null;
+  const all = useShown(entries, (e) => e.day === selected);
+  const dayEntries = all.filter((e) => e.day === selected);
+  const dayPending = pending.filter((p) => p.day === selected);
+  const pickingEntry = all.find((e) => e.id === picking) ?? null;
   const longDate = fromIso(selected).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const arrow = "flex w-7 items-center justify-center rounded-lg text-[16px] font-bold text-muted hover:bg-muted-bg disabled:opacity-30";
   const one = preview.length === 1 ? preview[0] : null;
 
   return (
-    <div className="anim-in grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4" aria-live="polite">
           <div>
@@ -114,7 +135,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
           <div className="-mt-2 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-[12px] font-medium text-muted">Quick tap:</span>
             {chips.map((c) => (
-              <button key={c.label} type="button" onClick={() => log(c.note)} className="tnum rounded-full border border-line bg-card px-3 py-1.5 text-[12px] font-medium hover:bg-muted-bg">{c.label}</button>
+              <button key={c.label} type="button" onClick={() => log(c.note, c.label)} className="tnum rounded-full border border-line bg-card px-3 py-1.5 text-[12px] font-medium hover:bg-muted-bg">{c.label}</button>
             ))}
           </div>
         )}
@@ -124,13 +145,14 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
             <h2 className="font-medium">{dayHeading(selected, today)} {loaded && ` · ${dayEntries.length} ${dayEntries.length === 1 ? "entry" : "entries"}`}</h2>
             {loaded && <span className="tnum font-semibold text-ink">{inr(selTotal)}</span>}
           </div>
-          {tip && dayEntries.length > 0 && <div className="mt-3"><CategoryTip verb="Click" onDismiss={dismissTip} /></div>}
-          {loaded && dayEntries.length === 0 ? (
+          {tip && dayEntries.length + dayPending.length > 0 && <div className="mt-3"><CategoryTip verb="Click" onDismiss={dismissTip} /></div>}
+          {loaded && dayEntries.length + dayPending.length === 0 ? (
             <p className="py-12 text-center text-[13.5px] text-muted">Nothing logged for {relativeLabel(selected, today)}. Type a note above to add the first one.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul key={selected} ref={list} className={`relative divide-y divide-line ${swap}`}>
+              <PendingRows items={dayPending} className="py-3.5 pl-5 pr-[68px]" />
               {dayEntries.map((e) => editing === e.id ? (
-                <li key={e.id} className="py-2"><div className="rounded-xl border border-accent bg-card p-2"><EditForm entry={e} today={today} onDone={() => setEditing(null)} /></div></li>
+                <li key={e.id} data-flip={e.id} className="py-2"><div className="rounded-xl border border-accent bg-card p-2"><EditForm entry={e} today={today} onDone={() => setEditing(null)} /></div></li>
               ) : (
                 <EntryRow key={e.id} entry={e} showRaw onCategory={() => { dismissTip(); setPicking(e.id); }} onEdit={() => setEditing(e.id)} />
               ))}

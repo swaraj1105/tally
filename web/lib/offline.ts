@@ -1,4 +1,4 @@
-import { api, ApiError } from "./api";
+import { api, ApiError, type Entry } from "./api";
 
 // Notes typed with no connection wait here, on this phone, until they can be saved.
 const QUEUE_KEY = "tally_queue";
@@ -39,14 +39,15 @@ export function rememberedUser(): string | null {
 let flushing = false;
 
 /** Save waiting notes in the order they were typed. One that hits a server error stays queued and does not hold up the rest. */
-export async function flush(email: string): Promise<{ synced: number; dropped: number }> {
+export async function flush(email: string, onSaved?: (entries: Entry[]) => void): Promise<{ synced: number; dropped: number }> {
   const result = { synced: 0, dropped: 0 };
   if (flushing) return result;
   flushing = true;
   try {
     for (const item of pendingFor(email)) {
+      let saved: Entry[] = [];
       try {
-        await api.add(item.note, item.day, item.today, item.key);
+        saved = await api.add(item.note, item.day, item.today, item.key);
         result.synced++;
       } catch (err) {
         if (err instanceof ApiError && err.status === 422) result.dropped++; // can never be saved
@@ -54,6 +55,7 @@ export async function flush(email: string): Promise<{ synced: number; dropped: n
         else break;                                                          // offline, signed out or server down
       }
       write(read().filter((q) => q.key !== item.key));
+      if (saved.length) onSaved?.(saved);
     }
   } finally {
     flushing = false;

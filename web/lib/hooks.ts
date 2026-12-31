@@ -47,18 +47,20 @@ export function useDataVersion() {
   return version;
 }
 
-/** The server's reading of a note while it is being typed, so the app and API always agree. */
+/** The server's reading of a note while it is being typed, so the app and API always agree.
+    The second value is the reading of exactly the note in the box, or null while that is on its way. */
 export function usePreview(text: string, day: string, today: string) {
-  const [preview, setPreview] = useState<Parsed[]>([]);
+  const [preview, setPreview] = useState<{ of: string; items: Parsed[] }>({ of: "", items: [] });
+  const of = `${day}|${text}`;
   useEffect(() => {
-    if (!text.trim()) { setPreview([]); return; }
+    if (!text.trim()) { setPreview({ of, items: [] }); return; }
     let stale = false;
     const t = setTimeout(() => {
-      api.parse(text, day, today).then((p) => { if (!stale) setPreview(p); }).catch(() => { if (!stale) setPreview([]); });
+      api.parse(text, day, today).then((items) => { if (!stale) setPreview({ of, items }); }).catch(() => { if (!stale) setPreview({ of, items: [] }); });
     }, 180);
     return () => { stale = true; clearTimeout(t); };
-  }, [text, day, today]);
-  return text.trim() ? preview : [];
+  }, [of, text, day, today]);
+  return [text.trim() ? preview.items : [], preview.of === of ? preview.items : null] as const;
 }
 
 // What each screen loaded last. A screen shows this at once and refreshes behind it,

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { api, type Entry } from "@/lib/api";
 import { dayHeading, inr, monthOf, relativeLabel, relativeShort, TIER_WORDS } from "@/lib/format";
 import { usePreview, useWeek } from "@/lib/hooks";
-import { useCountUp } from "@/lib/motion";
-import { useLogger } from "@/lib/logger";
+import { useCountUp, useFlip, useSwapClass } from "@/lib/motion";
+import { useLogger, useShown } from "@/lib/logger";
 import { useSwipe } from "@/lib/useSwipe";
 import CategoryPicker from "./CategoryPicker";
 import CategoryTip, { useCategoryTip } from "./CategoryTip";
 import EditForm from "./EditForm";
+import PendingRows from "./PendingRows";
 import ThemeButton from "./ThemeButton";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -21,9 +22,11 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [hint, setHint] = useState("");
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, remove, offline, waiting, rowClass } = useLogger();
+  const { log: save, remove, offline, waiting, rowClass, pending } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
-  const preview = usePreview(text, selected, today);
+  const [preview, reading] = usePreview(text, selected, today);
+  const list = useFlip<HTMLUListElement>();
+  const swap = useSwapClass(selected, "swap-in");
   const [tip, dismissTip] = useCategoryTip();
 
   const thisWeek = week.includes(today);
@@ -38,12 +41,28 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   }
   const swipe = useSwipe(() => moveWeek(-1), () => moveWeek(1));
 
-  async function log(note: string) {
+  // The note shows as a faded row at once. A typed note leaves the box, and comes back if it cannot be saved.
+  async function log(note: string, chip?: string) {
     setHint("");
-    const result = await save(note, selected);
-    if (!result.ok) { setHint(result.error ?? ""); return; }
-    setText("");
-    if (result.day && result.day <= today) setSelected(result.day);
+    const parsed = chip === undefined ? reading : null;
+    let sent = false;
+    const result = await save(note, selected, {
+      parsed, label: chip,
+      onSend: () => {
+        sent = true;
+        if (chip === undefined) setText("");
+        const day = parsed?.[0]?.day;
+        if (day && day <= today) setSelected(day);
+      },
+    });
+    if (result.repeat) return;
+    if (!result.ok) {
+      setHint(result.error ?? "");
+      if (sent && chip === undefined) setText((now) => now || note);
+      return;
+    }
+    if (!sent && chip === undefined) setText("");
+    if (!parsed?.length && result.day && result.day <= today) setSelected(result.day);
   }
 
   async function removeEntry(entry: Entry) {
@@ -55,8 +74,10 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const selTier = tier(selTotal);
   const shownTotal = useCountUp(selTotal, loaded ? selected : "");
   const dailyAvg = months[monthOf(today)]?.daily_avg ?? 0;
-  const picking: Entry | null = entries.find((x) => x.id === popover) ?? null;
-  const dayEntries = entries.filter((e) => e.day === selected);
+  const all = useShown(entries, (e) => e.day === selected);
+  const picking: Entry | null = all.find((x) => x.id === popover) ?? null;
+  const dayEntries = all.filter((e) => e.day === selected);
+  const dayPending = pending.filter((p) => p.day === selected);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -161,13 +182,13 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
               )}
             </span>
           </>
-        ) : loaded && entries.length === 0 && <span>Try: swiggy 486 dinner · chai 20, samosa 30</span>}
+        ) : loaded && entries.length === 0 && pending.length === 0 && <span>Try: swiggy 486 dinner · chai 20, samosa 30</span>}
       </div>
 
       {chips.length > 0 && (
         <div className="mb-4 mt-2 flex items-center gap-1.5 overflow-x-auto pb-1">
           {chips.map((c) => (
-            <button key={c.label} type="button" onClick={() => log(c.note)}
+            <button key={c.label} type="button" onClick={() => log(c.note, c.label)}
               className="tnum min-h-[34px] shrink-0 rounded-full border border-line bg-card px-3 text-[12px] font-semibold transition-[transform,scale,background-color,color] duration-300 motion-reduce:transition-none active:scale-95">{c.label}</button>
           ))}
         </div>
@@ -178,20 +199,21 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
           <h2>{dayHeading(selected, today)}</h2>
           {loaded && <span className="tnum">{dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}</span>}
         </div>
-        {tip && dayEntries.length > 0 && <CategoryTip verb="Tap" onDismiss={dismissTip} />}
-        <ul key={selected} className="anim-in space-y-2">
-          {loaded && dayEntries.length === 0 && (
+        {tip && dayEntries.length + dayPending.length > 0 && <CategoryTip verb="Tap" onDismiss={dismissTip} />}
+        <ul key={selected} ref={list} className={`relative space-y-2 ${swap}`}>
+          {loaded && dayEntries.length + dayPending.length === 0 && (
             <li className="border border-dashed border-line p-6 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>
               Nothing logged for {relativeLabel(selected, today)}.<br />Type a note above to add the first one.
             </li>
           )}
+          <PendingRows items={dayPending} className="border border-line bg-card px-3.5 py-3" style={{ borderRadius: "var(--radius-card)" }} />
           {dayEntries.map((e) => (
             editing === e.id ? (
-              <li key={e.id} className="anim-in border border-accent bg-card p-2.5" style={{ borderRadius: "var(--radius-card)" }}>
+              <li key={e.id} data-flip={e.id} className="anim-in border border-accent bg-card p-2.5" style={{ borderRadius: "var(--radius-card)" }}>
                 <EditForm entry={e} today={today} onDone={() => setEditing(null)} />
               </li>
             ) : (
-            <li key={e.id} className={`relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3 ${rowClass(e.id)}`}
+            <li key={e.id} data-flip={e.id} className={`relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3 ${rowClass(e.id)}`}
               style={{ borderRadius: "var(--radius-card)" }}>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-[14px] font-semibold">{e.merchant}</span>

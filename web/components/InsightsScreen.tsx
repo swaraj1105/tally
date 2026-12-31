@@ -70,7 +70,7 @@ export default function InsightsScreen({ today, initials, onAccount, ruleCount }
       {failed && <p role="alert" className="py-10 text-center text-[13px] text-muted">Could not load insights. Check your connection and try again.</p>}
       {!ready && !failed && <Loading />}
 
-      <div key={month} className={ready ? slide || "anim-in" : ""}>
+      <div key={month} className={ready ? slide : ""}>
       {ready && ins && !cat && (
         <p data-tour="insights" className="mt-6 text-[16px] leading-[1.6] text-muted">
           Nothing logged for {name} yet. Add a note on the Add screen and your insights appear here.

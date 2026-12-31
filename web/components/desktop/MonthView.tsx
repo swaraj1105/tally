@@ -5,9 +5,11 @@ import { type Category } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthLabel, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn } from "@/lib/format";
 import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
-import { useLogger } from "@/lib/logger";
+import { useLogger, useShown } from "@/lib/logger";
+import { useFlip, useSwapClass } from "@/lib/motion";
 import CategoryPicker from "../CategoryPicker";
 import EditForm from "../EditForm";
+import PendingRows from "../PendingRows";
 import SearchBox from "../SearchBox";
 import EntryRow from "./EntryRow";
 
@@ -27,7 +29,8 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
   const [hint, setHint] = useState("");
   const [query, setQuery] = useState("");
   const search = useSearch(query);
-  const { log } = useLogger();
+  const { log, pending } = useLogger();
+  const list = useFlip<HTMLDivElement>();
   const { names } = useCategories();
   const { data, entries, failed, ready } = useMonthData(month, today);
 
@@ -50,10 +53,16 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
     setShown(PAGE);
   }
 
+  const swap = useSwapClass(picked ?? "all", "swap-in");
+
   // While searching, the list shows matches from every month in place of this month's days.
-  const inMonthList = ready ? entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked)) : [];
-  const visible = search.active ? search.entries : inMonthList;
-  const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
+  const monthEntries = useShown(entries, (e) => monthOf(e.day) === month);
+  const found = useShown(search.entries, () => false);
+  const inMonthList = ready ? monthEntries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked)) : [];
+  const visible = search.active ? found : inMonthList;
+  const unsaved = search.active ? [] : pending.filter((p) => monthOf(p.day) === month && (!picked || p.day === picked)
+    && (!filter || p.parsed.some((r) => r.category === filter)));
+  const days = [...new Set([...visible, ...unsaved].map((e) => e.day))].sort().reverse();
   const limit = search.active ? days.length : shown;
   const pickingEntry = visible.find((e) => e.id === picking) ?? null;
   // Quick logging goes to the selected day when it is in the month on screen, otherwise to today.
@@ -61,15 +70,21 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const result = await log(text, logDay);
-    if (result.ok) { setText(""); setHint(""); } else setHint(result.error ?? "");
+    const note = text;
+    let sent = false;
+    setHint("");
+    const result = await log(note, logDay, { onSend: () => { sent = true; setText(""); } });
+    if (result.repeat) return;
+    if (result.ok) { if (!sent) setText(""); return; }
+    setHint(result.error ?? "");
+    if (sent) setText((now) => now || note);
   }
 
   const nav = "flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-card text-[16px] font-bold text-muted disabled:opacity-30";
   const chip = (on: boolean) => `tnum rounded-full border px-3 py-1.5 text-[12px] font-medium ${on ? "border-ink bg-ink text-bg" : "border-line bg-card"}`;
 
   return (
-    <div className="anim-in">
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[36px] leading-none tracking-tight">{monthLabel(month)}</h1>
@@ -151,18 +166,19 @@ export default function MonthView({ today, selected, setSelected, onBudgets }: {
             </div>
           )}
           {!search.active && ready && days.length === 0 && <p className="py-10 text-center text-[13px] text-muted">{picked ? `Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.` : "Nothing logged in this month."}</p>}
-          <div key={picked ?? "all"} className="swap-in mt-4 space-y-5">
+          <div key={picked ?? "all"} ref={list} className={`relative mt-4 space-y-5 ${swap}`}>
             {days.slice(0, limit).map((d) => {
-              const list = visible.filter((e) => e.day === d);
+              const rows = visible.filter((e) => e.day === d);
               return (
-                <section key={d}>
+                <section key={d} data-flip={d}>
                   <div className="flex justify-between border-b border-line pb-2 text-[12px] text-muted">
                     <h2 className="font-medium">{searchHeading(d, today)}</h2>
-                    <span className="tnum">{inr(list.reduce((n, e) => n + e.amount, 0))}</span>
+                    <span className="tnum">{inr(rows.reduce((n, e) => n + e.amount, 0))}</span>
                   </div>
                   <ul className="divide-y divide-line">
-                    {list.map((e) => editing === e.id ? (
-                      <li key={e.id} className="py-2"><div className="rounded-xl border border-accent bg-card p-2"><EditForm entry={e} today={today} onDone={() => setEditing(null)} /></div></li>
+                    <PendingRows items={unsaved.filter((p) => p.day === d)} className="py-2.5 pr-[68px]" />
+                    {rows.map((e) => editing === e.id ? (
+                      <li key={e.id} data-flip={e.id} className="py-2"><div className="rounded-xl border border-accent bg-card p-2"><EditForm entry={e} today={today} onDone={() => setEditing(null)} /></div></li>
                     ) : (
                       <EntryRow key={e.id} entry={e} onCategory={() => setPicking(e.id)} onEdit={() => setEditing(e.id)} />
                     ))}
