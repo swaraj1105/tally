@@ -8,10 +8,10 @@ import { still, useCountUp, useFlip, useSwapClass } from "@/lib/motion";
 import { useLogger, useShown } from "@/lib/logger";
 import { useSwipe } from "@/lib/useSwipe";
 import CategoryPicker from "./CategoryPicker";
-import CategoryPill from "./CategoryPill";
 import CategoryTip, { useCategoryTip } from "./CategoryTip";
 import EditForm from "./EditForm";
 import PendingRows from "./PendingRows";
+import PhoneRow from "./PhoneRow";
 import ThemeButton from "./ThemeButton";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -23,7 +23,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [hint, setHint] = useState("");
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, remove, offline, waiting, rowClass, pending, found } = useLogger();
+  const { log: save, offline, waiting, pending, found } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const [preview, reading] = usePreview(text, selected, today);
   const list = useFlip<HTMLUListElement>();
@@ -64,11 +64,6 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     }
     if (!sent && chip === undefined) setText("");
     if (!parsed?.length && result.day && result.day <= today) setSelected(result.day);
-  }
-
-  async function removeEntry(entry: Entry) {
-    await remove(entry);
-    setPopover(null);
   }
 
   const selTotal = dailyTotals[selected] ?? 0;
@@ -220,25 +215,10 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
                 <EditForm entry={e} today={today} onDone={() => setEditing(null)} />
               </li>
             ) : (
-            <li key={e.id} data-flip={e.id} className={`relative flex items-center justify-between gap-2 border border-line bg-card px-3.5 py-3 ${rowClass(e.id)}`}
-              style={{ borderRadius: "var(--radius-card)" }}>
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-[14px] font-semibold">{e.merchant}</span>
-                <CategoryPill category={e.category} onClick={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
-                  aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
-                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted" />
-              </div>
-              <div className="flex shrink-0 items-center">
-                <span className="tnum mr-0.5 text-[14px] font-bold">{inr(e.amount)}</span>
-                <button type="button" onClick={() => { setPopover(null); setEditing(e.id); }}
-                  aria-label={`Edit ${e.merchant} ${inr(e.amount)}`}
-                  className="flex h-8 w-8 items-center justify-center text-muted">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                </button>
-                <button type="button" onClick={() => removeEntry(e)} aria-label={`Delete ${e.merchant} ${inr(e.amount)}`}
-                  className="flex h-8 w-8 items-center justify-center text-[16px] leading-none text-muted">×</button>
-              </div>
-            </li>
+            <PhoneRow key={e.id} entry={e} choosing={popover === e.id} className="relative border border-line bg-card px-3.5 py-3"
+              style={{ borderRadius: "var(--radius-card)" }}
+              onCategory={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
+              onEdit={() => { setPopover(null); setEditing(e.id); }} />
             )
           ))}
         </ul>

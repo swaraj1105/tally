@@ -6,9 +6,12 @@ import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
+import CategoryPicker from "./CategoryPicker";
 import CategoryPill from "./CategoryPill";
+import EditForm from "./EditForm";
 import Loading from "./Loading";
 import MonthHeader from "./MonthHeader";
+import PhoneRow from "./PhoneRow";
 import SearchBox from "./SearchBox";
 import { useLogger, useShown } from "@/lib/logger";
 import { useFlip, useSwapClass } from "@/lib/motion";
@@ -29,12 +32,14 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [budgetSheet, setBudgetSheet] = useState(false);
   const [query, setQuery] = useState("");
   const [slide, setSlide] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const [choosing, setChoosing] = useState<number | null>(null);
   const search = useSearch(query);
-  const { rowClass, find } = useLogger();
+  const { find } = useLogger();
   const list = useFlip<HTMLElement>();
   const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
-  useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); }, [month]);
+  useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); setEditing(null); }, [month]);
 
   function goTo(next: string) {
     if (next > monthOf(today) || next === month) return;
@@ -67,6 +72,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const current = useShown(entries, (e) => monthOf(e.day) === month);
   const visible = current.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked));
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
+  const picking = current.find((e) => e.id === choosing) ?? null;
   const total = data?.total ?? 0;
   // With many categories, show the ones that matter this month: spent in, limited, or being filtered.
   const active = CATEGORIES.filter((c) => (data?.category_totals[c] ?? 0) > 0 || budgets[c] || filter === c);
@@ -94,13 +100,14 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                       </div>
                       <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
                         {rows.map((e) => (
-                          <li key={e.id} data-flip={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
-                            <span className="flex min-w-0 items-center gap-2">
-                              <span className="truncate font-semibold">{e.merchant}</span>
-                              <CategoryPill category={e.category} className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted" />
-                            </span>
-                            <span className="tnum font-bold">{inr(e.amount)}</span>
-                          </li>
+                          editing === e.id ? (
+                            <li key={e.id} data-flip={e.id} className="anim-in p-2.5">
+                              <EditForm entry={e} today={today} onDone={() => setEditing(null)} />
+                            </li>
+                          ) : (
+                            <PhoneRow key={e.id} entry={e} choosing={choosing === e.id} className="py-2 pl-3.5 pr-1.5"
+                              onCategory={() => setChoosing(e.id)} onEdit={() => setEditing(e.id)} />
+                          )
                         ))}
                       </ul>
                     </div>
@@ -112,7 +119,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
               </section>
   );
 
-  // Search covers every month. A result opens its day, where it can be edited or deleted.
+  // Search covers every month. A result opens its day on the Add screen.
   const foundDays = [...new Set(search.entries.map((e) => e.day))];
   const results = (
     <section className="space-y-3" aria-live="polite">
@@ -265,6 +272,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
         </div>
       )}
       </>)}
+      {picking && <CategoryPicker entry={picking} onClose={() => setChoosing(null)} />}
       {budgetSheet && <BudgetsSheet budgets={budgets} onClose={() => setBudgetSheet(false)} onSaved={setBudgets} />}
     </main>
   );

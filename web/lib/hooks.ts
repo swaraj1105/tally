@@ -167,7 +167,8 @@ export function useWeek(today: string, selected: string) {
     loaded: !!value || failed,
     tier: tierFn(Object.values(dailyTotals)),
     prevWeekDay: addDays(week[0], -1),
-    nextWeekDay: addDays(week[6], 1),
+    // Coming forward into this week lands on today.
+    nextWeekDay: addDays(week[6], 1) >= weekOf(today)[0] ? today : addDays(week[6], 1),
   };
 }
 

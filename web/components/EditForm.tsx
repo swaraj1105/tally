@@ -29,7 +29,7 @@ export default function EditForm({ entry, today, onDone }: { entry: Entry; today
         <input id="edit-note" autoFocus value={text} aria-label="Edit entry"
           onChange={(ev) => { setText(ev.target.value); setError(""); }}
           onKeyDown={(ev) => { if (ev.key === "Escape") onDone(); }}
-          className="min-w-0 flex-1 bg-transparent px-1.5 text-[15px] font-medium outline-none" />
+          className="min-w-0 flex-1 bg-transparent px-1.5 text-[16px] font-medium outline-none lg:text-[15px]" />
         <button type="submit" className="h-9 rounded-xl bg-accent px-3.5 text-[12.5px] font-bold text-accent-ink">Save</button>
         <button type="button" onClick={onDone} className="h-9 rounded-xl border border-line px-3 text-[12.5px] font-semibold">Cancel</button>
       </form>
