@@ -3,6 +3,7 @@
 import type { Entry } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { useLogger } from "@/lib/logger";
+import CategoryPill from "../CategoryPill";
 
 /** One saved expense as a hairline row. Edit and delete show on hover or keyboard focus. */
 export default function EntryRow({ entry, showRaw, onCategory, onEdit }: {
@@ -20,8 +21,8 @@ export default function EntryRow({ entry, showRaw, onCategory, onEdit }: {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button type="button" onClick={onCategory} aria-label={`Category ${entry.category}. Change`}
-          className="mr-1.5 rounded-full bg-muted-bg px-2.5 py-1 text-[12px] font-medium">{entry.category}</button>
+        <CategoryPill category={entry.category} onClick={onCategory} aria-label={`Category ${entry.category}. Change`}
+          className="mr-1.5 rounded-full bg-muted-bg px-2.5 py-1 text-[12px] font-medium" />
         <span className="tnum w-[76px] text-right text-[14px] font-semibold">{inr(entry.amount)}</span>
         <button type="button" onClick={onEdit} aria-label={`Edit ${entry.merchant} ${inr(entry.amount)}`} className={action}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>

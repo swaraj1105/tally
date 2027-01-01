@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, type Budgets, type Category } from "@/lib/api";
+import BusyLabel from "./BusyLabel";
 import { useCategories } from "@/lib/categories";
 import { inr } from "@/lib/format";
 import { useEscape } from "@/lib/useEscape";
@@ -75,7 +76,7 @@ export default function BudgetsSheet({ budgets, spent, onClose, onSaved }: {
         </div>
         {error && <p role="alert" className="mt-3 text-[12.5px] font-medium text-accent">{error}</p>}
         <div className="mt-5 flex gap-2">
-          <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-accent py-3 text-[13.5px] font-bold text-accent-ink disabled:opacity-60">{busy ? "Saving…" : "Save budgets"}</button>
+          <button type="submit" disabled={busy} aria-busy={busy} className="flex-1 rounded-xl bg-accent py-3 text-[13.5px] font-bold text-accent-ink disabled:opacity-60"><BusyLabel busy={busy}>Save budgets</BusyLabel></button>
           <button type="button" onClick={close} className="rounded-xl border border-line px-5 text-[13.5px] font-semibold">Cancel</button>
         </div>
       </form>

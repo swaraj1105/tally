@@ -6,6 +6,7 @@ import { SEARCH_LIMIT, useMonthData, useSearch } from "@/lib/hooks";
 import { dayHeading, daysInMonth, inr, mondayOffset, monthOf, relativeLabel, searchHeading, shiftMonth, tierLegend, tierFn, TIER_WORDS } from "@/lib/format";
 import { useCategories } from "@/lib/categories";
 import BudgetsSheet from "./BudgetsSheet";
+import CategoryPill from "./CategoryPill";
 import Loading from "./Loading";
 import MonthHeader from "./MonthHeader";
 import SearchBox from "./SearchBox";
@@ -29,7 +30,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [query, setQuery] = useState("");
   const [slide, setSlide] = useState("");
   const search = useSearch(query);
-  const { rowClass } = useLogger();
+  const { rowClass, find } = useLogger();
   const list = useFlip<HTMLElement>();
   const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
@@ -43,6 +44,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const swipe = useSwipe(
     () => { if (!search.active) goTo(shiftMonth(month, -1)); },
     () => { if (!search.active) goTo(shiftMonth(month, 1)); },
+    month < monthOf(today),
   );
 
   const daily = (ready && data?.daily_totals) || {};
@@ -95,7 +97,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                           <li key={e.id} data-flip={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate font-semibold">{e.merchant}</span>
-                              <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</span>
+                              <CategoryPill category={e.category} className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted" />
                             </span>
                             <span className="tnum font-bold">{inr(e.amount)}</span>
                           </li>
@@ -131,7 +133,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
           <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
             {search.entries.filter((e) => e.day === d).map((e) => (
               <li key={e.id}>
-                <button type="button" onClick={() => { setSelected(e.day); onAddToDay(); }} className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[12.5px]">
+                <button type="button" onClick={() => { setSelected(e.day); onAddToDay(); find(e.id); }} className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[12.5px]">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-semibold">{e.merchant}</span>
                     <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</span>
@@ -157,7 +159,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
       {!ready && !failed && <Loading />}
 
       {ready && data && (
-        <div key={month} className={`space-y-4 ${slide}`}>
+        <div key={month} data-drag className={`space-y-4 ${slide}`}>
           <section>
             <div className="flex items-baseline gap-2">
               <span className="tnum text-[36px] font-bold leading-none tracking-tight">{inr(total)}</span>

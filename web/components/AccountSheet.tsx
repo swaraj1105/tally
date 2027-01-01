@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Rule } from "@/lib/api";
+import BusyLabel from "./BusyLabel";
 import { useCategories } from "@/lib/categories";
 import { useEscape } from "@/lib/useEscape";
 import { SheetHandle, useSheet } from "@/lib/motion";
@@ -137,7 +138,7 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
               <span className="mt-1 block font-normal">At least 8 characters.</span></label>
             {pw.msg && <p role="alert" className="text-[12.5px] font-medium text-accent">{pw.msg}</p>}
             <div className="flex gap-2">
-              <button type="submit" disabled={pw.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60">{pw.busy ? "Saving…" : "Save password"}</button>
+              <button type="submit" disabled={pw.busy} aria-busy={pw.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60"><BusyLabel busy={pw.busy}>Save password</BusyLabel></button>
               <button type="button" onClick={() => setPw({ open: false, current: "", next: "", busy: false, msg: "", ok: false })} className="rounded-xl border border-line px-4 text-[13px] font-semibold">Cancel</button>
             </div>
           </form>
@@ -163,7 +164,7 @@ export default function AccountSheet({ email, onClose, onSignOut }: {
                 onChange={(e) => setDel({ ...del, password: e.target.value })} className={`${input} mt-1 font-normal text-ink`} /></label>
             {del.msg && <p role="alert" className="text-[12.5px] font-medium text-accent">{del.msg}</p>}
             <div className="flex gap-2">
-              <button type="submit" disabled={del.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60">{del.busy ? "Deleting…" : "Delete everything"}</button>
+              <button type="submit" disabled={del.busy} aria-busy={del.busy} className="flex-1 rounded-xl bg-accent py-2.5 text-[13px] font-bold text-accent-ink disabled:opacity-60"><BusyLabel busy={del.busy}>Delete everything</BusyLabel></button>
               <button type="button" onClick={() => setDel({ open: false, password: "", busy: false, msg: "" })} className="rounded-xl border border-line px-4 text-[13px] font-semibold">Cancel</button>
             </div>
           </form>

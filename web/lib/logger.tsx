@@ -19,6 +19,7 @@ type LogOptions = {
 type Value = {
   toast: Toast | null;
   showToast: (t: Toast) => void;
+  holdToast: (held: boolean) => void;
   undo: () => Promise<void>;
   remove: (entry: Entry) => Promise<void>;
   log: (note: string, day: string, options?: LogOptions) => Promise<Result>;
@@ -29,6 +30,9 @@ type Value = {
   offline: boolean;
   waiting: number;
   rowClass: (id: number) => string;
+  found: number | null;
+  /** Marks the entry a search result points to. */
+  find: (id: number) => void;
   /** Call when changing screen. */
   calm: () => void;
 };
@@ -46,7 +50,6 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
   const [toast, setToast] = useState<Toast | null>(null);
   const [waiting, setWaiting] = useState(() => pendingFor(email).length);
   const [offline, setOffline] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Lists change before the server is asked again: saved entries are added, deleted ones are taken out.
   const [sending, setSending] = useState<Pending[]>([]);
@@ -80,8 +83,16 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
     freshTimer.current = setTimeout(() => setFresh([]), 4000);
   }, [stay]);
   /** A highlight belongs to the view it happened on. Another view must not replay it. */
-  const calm = useCallback(() => setFresh([]), []);
-  const rowClass = useCallback((id: number) => (leaving.includes(id) ? "row-out" : fresh.includes(id) ? "row-new" : ""), [fresh, leaving]);
+  const [found, setFound] = useState<number | null>(null);
+  const foundTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const find = useCallback((id: number) => {
+    setFound(id);
+    clearTimeout(foundTimer.current);
+    foundTimer.current = setTimeout(() => setFound(null), 4000);
+  }, []);
+  const calm = useCallback(() => { setFresh([]); setFound(null); }, []);
+  const rowClass = useCallback((id: number) => (leaving.includes(id) ? "row-out" : fresh.includes(id) ? "row-new" : found === id ? "row-found" : ""),
+    [fresh, leaving, found]);
 
   const pending = useMemo(() => {
     const busy = new Set(sending.map((p) => p.id));
@@ -92,9 +103,30 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
 
   const showToast = useCallback((t: Toast) => {
     setToast(t);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), 6000);
   }, []);
+
+  // The toast waits while it is hovered, held or focused, and while the tab is hidden, so Undo is still there to reach.
+  const [held, setHeld] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const seen = () => setHidden(document.hidden);
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
+  const clock = useRef<{ toast: Toast | null; left: number }>({ toast: null, left: 0 });
+  useEffect(() => {
+    // A toast that has gone takes its hold with it: no "pointer left" follows.
+    if (!toast) { setHeld(false); return; }
+    if (clock.current.toast !== toast) clock.current = { toast, left: 6000 };
+    if (held || hidden) return;
+    const from = Date.now();
+    const t = setTimeout(() => setToast(null), clock.current.left);
+    return () => {
+      clearTimeout(t);
+      clock.current.left = Math.max(1000, clock.current.left - (Date.now() - from));
+    };
+  }, [toast, held, hidden]);
 
   const log = useCallback(async (note: string, day: string, { parsed, label, onSend }: LogOptions = {}): Promise<Result> => {
     const words = note.trim();
@@ -193,8 +225,8 @@ export function LoggerProvider({ email, today, children }: { email: string; toda
   }, [sync]);
 
   const value = useMemo(
-    () => ({ toast, showToast, undo, remove, log, offline, waiting, rowClass, calm, pending, added, gone, settle: forget }),
-    [toast, showToast, undo, remove, log, offline, waiting, rowClass, calm, pending, added, gone, forget],
+    () => ({ toast, showToast, holdToast: setHeld, undo, remove, log, offline, waiting, rowClass, found, find, calm, pending, added, gone, settle: forget }),
+    [toast, showToast, undo, remove, log, offline, waiting, rowClass, found, find, calm, pending, added, gone, forget],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Entry } from "@/lib/api";
 import { dayHeading, inr, monthOf, relativeLabel, relativeShort, TIER_WORDS } from "@/lib/format";
 import { usePreview, useWeek } from "@/lib/hooks";
-import { useCountUp, useFlip, useSwapClass } from "@/lib/motion";
+import { still, useCountUp, useFlip, useSwapClass } from "@/lib/motion";
 import { useLogger, useShown } from "@/lib/logger";
 import { useSwipe } from "@/lib/useSwipe";
 import CategoryPicker from "./CategoryPicker";
+import CategoryPill from "./CategoryPill";
 import CategoryTip, { useCategoryTip } from "./CategoryTip";
 import EditForm from "./EditForm";
 import PendingRows from "./PendingRows";
@@ -22,7 +23,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const [hint, setHint] = useState("");
   const [popover, setPopover] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const { log: save, remove, offline, waiting, rowClass, pending } = useLogger();
+  const { log: save, remove, offline, waiting, rowClass, pending, found } = useLogger();
   const { week, months, entries, loaded, chips, dailyTotals, tier, prevWeekDay, nextWeekDay } = useWeek(today, selected);
   const [preview, reading] = usePreview(text, selected, today);
   const list = useFlip<HTMLUListElement>();
@@ -39,7 +40,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
     setSlide(by < 0 ? "slide-prev" : "slide-next");
     setSelected(by < 0 ? prevWeekDay : nextWeekDay);
   }
-  const swipe = useSwipe(() => moveWeek(-1), () => moveWeek(1));
+  const swipe = useSwipe(() => moveWeek(-1), () => moveWeek(1), !thisWeek);
 
   // The note shows as a faded row at once. A typed note leaves the box, and comes back if it cannot be saved.
   async function log(note: string, chip?: string) {
@@ -79,8 +80,14 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
   const dayEntries = all.filter((e) => e.day === selected);
   const dayPending = pending.filter((p) => p.day === selected);
 
+  // A search result opens here: bring its row into view once the day has loaded.
+  const foundHere = dayEntries.some((e) => e.id === found);
+  useEffect(() => {
+    if (foundHere) list.current?.querySelector(`[data-flip="${found}"]`)?.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
+  }, [foundHere, found, list]);
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col overflow-x-clip px-5 pb-40 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="mb-3.5 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => moveWeek(-1)} aria-label="Previous week"
@@ -100,7 +107,7 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
 
       {/* The week and its total can be swiped. */}
       <div {...swipe}>
-      <div key={week[0]} className={`mb-5 grid grid-cols-7 gap-1.5 ${slide}`}>
+      <div key={week[0]} data-drag className={`mb-5 grid grid-cols-7 gap-1.5 ${slide}`}>
         {week.map((d, i) => {
           const t = d > today ? 0 : tier(dailyTotals[d] ?? 0);
           const future = d > today;
@@ -217,9 +224,9 @@ export default function AddScreen({ today, selected, setSelected, initials, onAc
               style={{ borderRadius: "var(--radius-card)" }}>
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-[14px] font-semibold">{e.merchant}</span>
-                <button type="button" onClick={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
+                <CategoryPill category={e.category} onClick={() => { dismissTip(); setPopover(popover === e.id ? null : e.id); }}
                   aria-label={`Category ${e.category}. Change`} aria-expanded={popover === e.id}
-                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</button>
+                  className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted" />
               </div>
               <div className="flex shrink-0 items-center">
                 <span className="tnum mr-0.5 text-[14px] font-bold">{inr(e.amount)}</span>
