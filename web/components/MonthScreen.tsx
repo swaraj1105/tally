@@ -9,7 +9,8 @@ import BudgetsSheet from "./BudgetsSheet";
 import Loading from "./Loading";
 import MonthHeader from "./MonthHeader";
 import SearchBox from "./SearchBox";
-import { useLogger } from "@/lib/logger";
+import { useLogger, useShown } from "@/lib/logger";
+import { useFlip, useSwapClass } from "@/lib/motion";
 import { useSwipe } from "@/lib/useSwipe";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -29,6 +30,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
   const [slide, setSlide] = useState("");
   const search = useSearch(query);
   const { rowClass } = useLogger();
+  const list = useFlip<HTMLElement>();
   const { data, entries, budgets, setBudgets, failed, ready } = useMonthData(month, today);
 
   useEffect(() => { setFilter(null); setShown(PAGE); setDayPicked(false); }, [month]);
@@ -59,7 +61,9 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
     setShown(PAGE);
   }
 
-  const visible = entries.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked));
+  const swap = useSwapClass(picked ?? "all", "swap-in");
+  const current = useShown(entries, (e) => monthOf(e.day) === month);
+  const visible = current.filter((e) => (!filter || e.category === filter) && (!picked || e.day === picked));
   const days = [...new Set(visible.map((e) => e.day))].sort().reverse();
   const total = data?.total ?? 0;
   // With many categories, show the ones that matter this month: spent in, limited, or being filtered.
@@ -68,7 +72,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
 
   // Sits under the calendar while a day is picked, so the result of the tap is in view.
   const entryList = (
-              <section key={picked ?? "all"} className="swap-in space-y-3 pt-1">
+              <section key={picked ?? "all"} ref={list} className={`relative space-y-3 pt-1 ${swap}`}>
                 {picked && (
                   <div className="flex items-center justify-between gap-3 px-0.5 text-[12px]">
                     <span className="font-semibold text-muted">Showing one day</span>
@@ -79,16 +83,16 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
                   <p className="border border-dashed border-line p-4 text-center text-[13px] text-muted" style={{ borderRadius: "var(--radius-card)" }}>{`Nothing ${filter ? `in ${filter} ` : ""}logged on ${dayHeading(picked, today)}.`}</p>
                 )}
                 {days.slice(0, shown).map((d) => {
-                  const list = visible.filter((e) => e.day === d);
+                  const rows = visible.filter((e) => e.day === d);
                   return (
-                    <div key={d}>
+                    <div key={d} data-flip={d}>
                       <div className="mb-1.5 flex justify-between px-0.5 text-[12px] font-semibold text-muted">
                         <h3>{dayHeading(d, today)}</h3>
-                        <span className="tnum">{inr(list.reduce((s, e) => s + e.amount, 0))}</span>
+                        <span className="tnum">{inr(rows.reduce((s, e) => s + e.amount, 0))}</span>
                       </div>
                       <ul className="divide-y divide-line border border-line bg-card" style={{ borderRadius: "var(--radius-card)" }}>
-                        {list.map((e) => (
-                          <li key={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
+                        {rows.map((e) => (
+                          <li key={e.id} data-flip={e.id} className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px] ${rowClass(e.id)}`}>
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate font-semibold">{e.merchant}</span>
                               <span className="shrink-0 rounded-full bg-muted-bg px-2 py-0.5 text-[12px] font-semibold text-muted">{e.category}</span>
@@ -153,7 +157,7 @@ export default function MonthScreen({ today, selected, setSelected, initials, on
       {!ready && !failed && <Loading />}
 
       {ready && data && (
-        <div key={month} className={`space-y-4 ${slide || "anim-in"}`}>
+        <div key={month} className={`space-y-4 ${slide}`}>
           <section>
             <div className="flex items-baseline gap-2">
               <span className="tnum text-[36px] font-bold leading-none tracking-tight">{inr(total)}</span>

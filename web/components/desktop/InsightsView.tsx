@@ -52,7 +52,7 @@ export default function InsightsView({ today }: { today: string }) {
   const compare = (previous?.total ?? 0) > 0;
 
   return (
-    <div className="anim-in max-w-[720px] pt-4">
+    <div className="max-w-[720px] pt-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="text-[12px] font-medium uppercase tracking-[0.12em] text-muted">{monthLabel(month)} · Insights</span>
         <div className="flex gap-2">

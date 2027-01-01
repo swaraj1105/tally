@@ -83,7 +83,7 @@ function Shell({ userId, email, onSignOut }: { userId?: number; email: string; o
 function Screens({ userId, email, today, onSignOut }: { userId?: number; email: string; today: string; onSignOut: () => void }) {
   const desktop = useDesktop();
   const version = useDataVersion();
-  const { toast, undo } = useLogger();
+  const { toast, undo, pending, calm } = useLogger();
   const [selected, setSelected] = useState(today);
   // When the date changes, move on with it, unless the user had picked an earlier day.
   const [seenToday, setSeenToday] = useState(today);
@@ -91,7 +91,12 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
     setSeenToday(today);
     if (selected === seenToday) setSelected(today);
   }
-  const [screen, setScreen] = useState<Screen>("add");
+  const [screen, showScreen] = useState<Screen>("add");
+  const setScreen = useCallback((next: Screen) => {
+    if (next === screen) return;
+    calm();
+    showScreen(next);
+  }, [screen, calm]);
   const [account, setAccount] = useState(false);
   const [budgetsOpen, setBudgetsOpen] = useState(false);
   const [ruleCount, setRuleCount] = useState<number | null>(null);
@@ -110,7 +115,8 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
       const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ? e.target : null;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         // Inside a note box with text, the browser's own undo must keep working.
-        if (field?.value || !(toast?.undoIds || toast?.deleted)) return;
+        // While a note is still saving, the toast is about an earlier one.
+        if (field?.value || pending.some((p) => !p.waiting) || !(toast?.undoIds || toast?.deleted)) return;
         e.preventDefault();
         undo();
         return;
@@ -128,7 +134,7 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desktop, screen, toast, undo]);
+  }, [desktop, screen, setScreen, toast, undo, pending]);
 
   const common = { today, initials, onAccount: () => setAccount(true) };
   return (
@@ -150,7 +156,7 @@ function Screens({ userId, email, today, onSignOut }: { userId?: number; email: 
         </div>
       ) : (
         <>
-          <div key={screen} className="anim-in">
+          <div key={screen} className="tab-in">
             {screen === "add" && <AddScreen {...common} selected={selected} setSelected={setSelected} />}
             {screen === "month" && (
               <MonthScreen {...common} selected={selected} setSelected={setSelected} onAddToDay={() => setScreen("add")} />
