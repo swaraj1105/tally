@@ -99,7 +99,7 @@ export default function AddView({ today, selected, setSelected, onOpenMonth, onA
               );
             })}
           </div>
-          <button type="button" disabled={week.includes(today)} onClick={() => setSelected(nextWeekDay > today ? today : nextWeekDay)} aria-label="Next week" className={arrow}>›</button>
+          <button type="button" disabled={week.includes(today)} onClick={() => setSelected(nextWeekDay)} aria-label="Next week" className={arrow}>›</button>
         </div>
 
         <div data-tour="note" className="overflow-hidden rounded-2xl border border-line bg-card focus-within:border-accent">
