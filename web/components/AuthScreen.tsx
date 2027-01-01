@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
+import BusyLabel from "./BusyLabel";
 
 const RAMP = [0, 1, 2, 3, 2, 4, 1];
 
@@ -107,9 +108,9 @@ export default function AuthScreen({ onDone, resetToken, onLeaveReset }: {
         )}
         {error && <p role="alert" className="text-[13px] font-medium text-accent">{error}</p>}
         {sent && <p role="status" className="text-[13px] font-medium">{sent}</p>}
-        <button type="submit" disabled={busy}
+        <button type="submit" disabled={busy} aria-busy={busy}
           className="mt-2 w-full rounded-[var(--radius-card)] bg-accent py-3 text-[14px] font-bold text-accent-ink transition-transform active:scale-[0.98] disabled:opacity-60">
-          {busy ? "One moment…" : ACTION[mode]}
+          <BusyLabel busy={busy}>{ACTION[mode]}</BusyLabel>
         </button>
         <p className="pt-1 text-center text-[13px] text-muted">
           {mode === "reset" ? (
